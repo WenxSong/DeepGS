@@ -78,8 +78,11 @@ def test_unusable_input_is_explained(change, match):
 def test_front_page_works_outside_the_repository(capsys):
     text = (ROOT / "README.md").read_text(encoding="utf-8")
     assert not re.findall(r"\]\((?!https?://|#)[^)]+\)", text)  # PyPI cannot resolve relative links
-    for path in re.findall(r"DeepGS/blob/main/([^)#]+)\)", text):
-        assert (ROOT / path).is_file(), path
+    assert not re.findall(r'(?:src|href)="(?!https?://)', text)
+    paths = re.findall(r'WenxSong/DeepGS/(?:(?:blob|tree)/)?main/([^)#"\s]+)', text)
+    assert "docs/images/logo.png" in paths
+    for path in paths:
+        assert (ROOT / path).exists(), path
     exec(re.search(r"```python\n(.*?)```", text, re.S).group(1), {})
     equation, estimate = capsys.readouterr().out.strip().splitlines()
     assert equation == "theta_t = f[theta_zz] * (theta_zz)" and float(estimate) == pytest.approx(0.002, rel=0.05)

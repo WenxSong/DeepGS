@@ -6,7 +6,7 @@ recursive-include src/deepgs/templates *.yaml
 recursive-include examples *.py
 recursive-include configs *.yaml
 recursive-include benchmarks *.py *.md
-recursive-include docs *.md *.json
+recursive-include docs *.md *.json *.svg *.png
 include data/README.md data/synthetic/README.md data/real/README.md
 include data/real/metadata.example.yaml
 include data/synthetic/heat_demo/metadata.yaml
