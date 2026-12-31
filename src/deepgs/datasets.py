@@ -8,11 +8,13 @@ import numpy as np
 import yaml
 
 from .data import Observations
+from .scenarios import SCENARIO_ARRAYS, SPLITS, load_scenarios
 
 CANONICAL_UNITS = dict(time="day", depth="m", water_content="fraction")
 METADATA_FIELDS = {"schema_version", "name", "kind", "observations", "units", "depth_positive",
-                   "time_origin", "source", "license", "details"}
-REQUIRED_METADATA_FIELDS = METADATA_FIELDS - {"details"}
+                   "time_origin", "source", "license", "details", "column"}
+REQUIRED_METADATA_FIELDS = METADATA_FIELDS - {"details", "column"}
+COLUMN_FIELDS = {"lower_boundary", "vegetation", "evaporation_depth", "evaporation_kind"}
 
 
 def _numeric(array, name):
@@ -106,6 +108,27 @@ def load_standard_npz(path: str | Path) -> Observations:
     return validate_observations(Observations(**values))
 
 
+def _is_scenario_file(path: Path) -> bool:
+    if path.suffix.lower() != ".npz":
+        return False
+    with np.load(path, allow_pickle=False) as archive:
+        return "scenario_ids" in archive.files
+
+
+def _validate_column(column):
+    """One trained operator serves one column and lower boundary, so both must be stated."""
+    if not isinstance(column, dict) or set(column) != COLUMN_FIELDS:
+        raise ValueError(f"Scenario metadata needs a column mapping with exactly {sorted(COLUMN_FIELDS)}")
+    for name in ("lower_boundary", "vegetation"):
+        if not isinstance(column[name], str) or not column[name].strip():
+            raise ValueError(f"Dataset column.{name} must be a nonempty string")
+    if column["evaporation_kind"] not in ("potential", "actual"):
+        raise ValueError("Dataset column.evaporation_kind must be potential or actual")
+    depth = column["evaporation_depth"]
+    if type(depth) not in (int, float) or not np.isfinite(depth) or depth < 0:
+        raise ValueError("Dataset column.evaporation_depth must be a nonnegative depth in metres")
+
+
 def validate_dataset(folder: str | Path) -> dict:
     """Validate metadata and observations; return a JSON-compatible summary."""
     folder = Path(folder).resolve()
@@ -135,7 +158,18 @@ def validate_dataset(folder: str | Path) -> dict:
     path = (folder / relative).resolve()
     if relative.is_absolute() or not path.is_relative_to(folder) or not path.is_file():
         raise ValueError("Dataset observations must name an existing file contained within its folder")
-    if path.suffix.lower() == ".npz":
+    scenario_file = _is_scenario_file(path)
+    if scenario_file != ("column" in metadata):
+        raise ValueError("Dataset column metadata is required for scenario files and applies only to them")
+    layout = {}
+    if scenario_file:
+        _validate_column(metadata["column"])
+        observations = load_scenarios(path)
+        layout = dict(scenarios={split: len(observations.ids(split)) for split in SPLITS},
+                      column=dict(metadata["column"]))
+        with np.load(path, allow_pickle=False) as archive:
+            extra_arrays = sorted(set(archive.files) - set(SCENARIO_ARRAYS))
+    elif path.suffix.lower() == ".npz":
         observations = load_standard_npz(path)
         with np.load(path, allow_pickle=False) as archive:
             extra_arrays = sorted(set(archive.files) - {"times", "depths", "theta"})
@@ -145,7 +179,7 @@ def validate_dataset(folder: str | Path) -> dict:
     else:
         raise ValueError("Dataset observations must be .npz or .csv")
     return dict(status="valid", name=metadata["name"], kind=metadata["kind"], path=str(folder),
-        observations=str(path), shape=[int(v) for v in observations.theta.shape], units=dict(CANONICAL_UNITS),
+        observations=str(path), shape=[int(v) for v in observations.theta.shape], units=dict(CANONICAL_UNITS), **layout,
         depth_positive="down", time_origin=metadata["time_origin"], source=metadata["source"],
         license=metadata["license"], extra_arrays=extra_arrays,
         summary=dict(time_range=[float(observations.times.min()), float(observations.times.max())],

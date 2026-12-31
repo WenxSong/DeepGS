@@ -2,6 +2,8 @@
 
 The main workflow is *build a candidate library → select a structure → invert coefficients with a fixed-structure PINN*. This guide describes the implemented interface. For the origin of each method, see the [algorithm overview](algorithm_overview.md); for local archive locations, see the [directory layout](directory_layout.md).
 
+To predict new rainfall for a column observed under many scenarios, see the [operator guide](operator_guide.md).
+
 ## 1. Choose the components
 
 ```bash
@@ -136,6 +138,10 @@ run/
 Empty structures and missing knees have explicit statuses and skip inversion. A completed execution does not mean that inversion succeeded or that the equation is correct. If training fails, the first-stage outputs are kept, and non-finite diagnostic values are written as JSON `null`.
 
 ## 6. Python API and model reloading
+
+For arrays already in memory, `deepgs.discover(times, depths, theta)` runs both stages without a configuration file and writes nothing unless you call `result.save(folder)`. Its `settings` argument accepts the same `preprocess`, `library`, `structure` and `inversion` sections as a configuration. See `help(deepgs.discover)`.
+
+`deepgs.run` uses a configuration and keeps a full record:
 
 ```python
 import deepgs

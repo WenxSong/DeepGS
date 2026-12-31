@@ -10,24 +10,74 @@ DeepGS Toolkit discovers soil water flow equations from water-content observatio
 | `spline` | Homogeneous | `network`, `polynomial`, `bspline` |
 | `spatial_group` | Heterogeneous | `network` |
 
+With many rainfall scenarios of one column, DeepGS can also train an operator that predicts water content under new rainfall, constrained by the selected equation. See [predicting new rainfall](https://github.com/WenxSong/DeepGS/blob/main/docs/operator_guide.md).
+
 The selected terms stay fixed during inversion. Polynomial inversion requires explicit coefficient signs, and B-spline inversion is an experimental option.
+
+## Install
+
+```bash
+pip install deepgs
+```
+
+Python 3.10 or newer is required. PyTorch is installed automatically; for GPU training, first install the build for your system from [pytorch.org](https://pytorch.org/get-started/locally/).
 
 ## Quick start
 
-Python 3.10 or newer is required. From the repository folder:
+Pass your observations as NumPy arrays: times in days, depths in metres (positive downward) and water content as a fraction with shape `(n_times, n_depths)`.
+
+```python
+import numpy as np
+import deepgs
+
+# A synthetic profile that satisfies theta_t = 0.002 * theta_zz
+times = np.linspace(0, 1, 120)
+depths = np.linspace(0.05, 0.25, 21)
+t, z = np.meshgrid(times, depths, indexing="ij")
+k = np.pi / 0.2
+theta = (0.25 + 0.02 * np.exp(-0.002 * k**2 * t) * np.sin(k * (z - 0.05))
+         + 0.01 * np.exp(-0.008 * k**2 * t) * np.sin(2 * k * (z - 0.05)))
+
+result = deepgs.discover(times, depths, theta, differentiation="fd", invert=False)
+print(result.equation)                      # theta_t = f[theta_zz] * (theta_zz)
+print(np.median(result.coarse["theta_zz"])) # about 0.002
+```
+
+This takes a few seconds. It selects the terms of the equation and gives a first estimate of each coefficient.
+
+**Continuous coefficients.** Leave out `invert=False` to train a physics-informed network for the selected equation. The default 20,000 steps took about half an hour for this example on a desktop CPU, and the coefficient was within about 5% of 0.002 over most of the observed range.
+
+```python
+result = deepgs.discover(times, depths, theta, differentiation="fd")
+result.coefficients(np.linspace(0.255, 0.275, 50)) # {"theta_zz": array(...)}
+result.predict(z=[0.10, 0.15], t=0.5)              # reconstructed water content
+result.save("my_result")
+```
+
+Coefficients are reliable only at water contents that were actually observed; the tool warns when you ask for others.
+
+**Noisy or unevenly spaced data.** Leave out `differentiation="fd"`; a network is then fitted before differentiating.
+
+**Heterogeneous soil.** Add `soil="heterogeneous"`; coefficients then depend on depth as well, for example `result.coefficients(0.25, z=0.10)`.
+
+One short record may not contain enough wetting and drying to show every term. All options are listed by `help(deepgs.discover)`.
+
+## Configuration files and the command line
+
+Configuration files keep a full record of each run. The examples below use files from the [repository](https://github.com/WenxSong/DeepGS):
 
 ```bash
+git clone https://github.com/WenxSong/DeepGS
+cd DeepGS
 pip install -e .
 deepgs run configs/demo.yaml --device cpu
 ```
 
-Results are saved to `intermediate/runs/demo/`. Start with `summary.json`. To repeat a run, use a new output path, because the output folder must be empty.
+Results are saved to `intermediate/runs/demo/`; start with `summary.json`. The output folder of a run must be empty. This demo only checks that the tool runs.
 
-This short example uses the bundled manufactured heat-equation profile in `data/synthetic/heat_demo/`. It checks that the tool runs; it is not a Richards-equation accuracy benchmark.
+### Use your own data
 
-## Use your own data
-
-Datasets live in `data/synthetic/<case>/` or `data/real/<case>/`. Each case contains an observations file and `metadata.yaml`, following one [data format](docs/data_format.md).
+Datasets live in `data/synthetic/<case>/` or `data/real/<case>/`. Each case contains an observations file and `metadata.yaml`, following one [data format](https://github.com/WenxSong/DeepGS/blob/main/docs/data_format.md).
 
 | NPZ array | Shape | Default unit |
 |---|---|---|
@@ -57,7 +107,7 @@ deepgs run configs/my_case.yaml --device cpu
 | `configs/` | Runnable example configurations |
 | `data/` | Dataset format notes, synthetic demonstration, real-data template |
 | `examples/` | Demonstration data generator and soil-column converter |
-| `benchmarks/` | [Diagnostic and evaluation scripts](benchmarks/README.md) |
+| `benchmarks/` | [Diagnostic and evaluation scripts](https://github.com/WenxSong/DeepGS/blob/main/benchmarks/README.md) |
 | `tests/` | Test suite (`pip install -e ".[dev]"`, then `pytest`) |
 | `docs/` | Guides and records listed below |
 
@@ -65,22 +115,23 @@ deepgs run configs/my_case.yaml --device cpu
 
 | Topic | Document |
 |---|---|
-| Configuration, outputs and Python API | [User guide](docs/two_stage_guide.md) |
-| Synthetic and real dataset format | [Data format](docs/data_format.md) |
-| Methods and publication references | [Algorithm overview](docs/algorithm_overview.md) |
-| What has and has not been verified | [Release validation](docs/release_validation.md) |
-| Source and licensing of research data | [Data provenance](docs/data_provenance.md) |
-| Folders and the local archive | [Directory layout](docs/directory_layout.md) |
-| Release status and remaining work | [Release checklist](docs/release_checklist.md) |
-| Publishing to GitHub | [GitHub update](docs/github_update.md) |
+| Configuration, outputs and Python API | [User guide](https://github.com/WenxSong/DeepGS/blob/main/docs/two_stage_guide.md) |
+| Predicting new rainfall with an operator | [Operator guide](https://github.com/WenxSong/DeepGS/blob/main/docs/operator_guide.md) |
+| Synthetic and real dataset format | [Data format](https://github.com/WenxSong/DeepGS/blob/main/docs/data_format.md) |
+| Methods and publication references | [Algorithm overview](https://github.com/WenxSong/DeepGS/blob/main/docs/algorithm_overview.md) |
+| What has and has not been verified | [Release validation](https://github.com/WenxSong/DeepGS/blob/main/docs/release_validation.md) |
+| Source and licensing of research data | [Data provenance](https://github.com/WenxSong/DeepGS/blob/main/docs/data_provenance.md) |
+| Folders and the local archive | [Directory layout](https://github.com/WenxSong/DeepGS/blob/main/docs/directory_layout.md) |
+| Release status and remaining work | [Release checklist](https://github.com/WenxSong/DeepGS/blob/main/docs/release_checklist.md) |
+| Publishing to GitHub | [GitHub update](https://github.com/WenxSong/DeepGS/blob/main/docs/github_update.md) |
 
 The original DNN-GSR code is preserved in [the previous repository revision](https://github.com/WenxSong/DeepGS/tree/32058cc16ae3493598d7a775f75d8b390eda4c01). New combinations of methods do not imply reproduction of all published accuracy results.
 
 ## License and citation
 
-Code is licensed under [MIT](LICENSE). The independent synthetic demonstration and real-data templates are included. Original research data and intermediate files stay local, and six standardized soil-column cases are also kept out of public packages while their redistribution terms remain unset.
+Code is licensed under [MIT](https://github.com/WenxSong/DeepGS/blob/main/LICENSE). The independent synthetic demonstration and real-data templates are included. Original research data and intermediate files stay local, and six standardized soil-column cases are also kept out of public packages while their redistribution terms remain unset.
 
-Please cite the publications corresponding to the components you use; see the [algorithm overview](docs/algorithm_overview.md) and [CITATION.cff](CITATION.cff).
+Please cite the publications corresponding to the components you use; see the [algorithm overview](https://github.com/WenxSong/DeepGS/blob/main/docs/algorithm_overview.md) and [CITATION.cff](https://github.com/WenxSong/DeepGS/blob/main/CITATION.cff).
 
 ## References
 

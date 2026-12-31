@@ -42,7 +42,8 @@ def save_selection(output, result, library, save_library=False):
         np.savez_compressed(folder / "coarse_coefficients.npz", **values)
     if save_library:
         raw = library.library
-        np.savez_compressed(folder / "library.npz", theta=raw.theta, terms=raw.terms, theta_t=raw.theta_t,
+        extra = {} if raw.scenario is None else dict(scenario=raw.scenario)
+        np.savez_compressed(folder / "library.npz", **extra, theta=raw.theta, terms=raw.terms, theta_t=raw.theta_t,
                             names=np.asarray(raw.names), sample_z=library.sample_z, sample_t=library.sample_t,
                             units=json.dumps(library.units), fingerprint=library.fingerprint)
 
@@ -54,7 +55,8 @@ def load_library(path):
 
     with np.load(path, allow_pickle=False) as data:
         raw = CandidateLibrary(data["theta"], data["terms"], data["theta_t"], data["names"].tolist(),
-                               data["sample_z"].reshape(-1, 1), data["sample_t"].reshape(-1, 1))
+                               data["sample_z"].reshape(-1, 1), data["sample_t"].reshape(-1, 1),
+                               data["scenario"] if "scenario" in data.files else None)
         result = LibraryArtifact(raw, data["sample_z"], data["sample_t"], json.loads(str(data["units"])))
         if result.fingerprint != str(data["fingerprint"]):
             raise ValueError("Library cache fingerprint mismatch")

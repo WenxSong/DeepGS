@@ -56,7 +56,8 @@ def _validated(config, soil):
     return load_experiment(raw).inversion
 
 
-def _residual(field, coefficients, terms, z, t):
+def equation_residual(field, coefficients, terms, z, t):
+    """theta_t minus the frozen terms, each weighted by its coefficient; field is any theta(z, t)."""
     theta = field(z, t)
     theta_t = torch.autograd.grad(theta.sum(), t, create_graph=True)[0]
     derivatives = spatial_derivatives(theta, z, required_order(list(terms)))
@@ -126,7 +127,7 @@ def invert(observations: Observations, selection: SelectionResult, config: Inver
             pde_loss = (matrix @ controls - response).square().mean()
             coefficients.controls.copy_(controls.reshape(len(terms), 4))
         else:
-            pde_loss = _residual(field, coefficients, terms, z_r, t_r).square().mean()
+            pde_loss = equation_residual(field, coefficients, terms, z_r, t_r).square().mean()
         data_loss = (field(z, t) - observed).square().mean()
         loss = config.training.data_weight * data_loss + config.training.pde_weight * pde_loss
         if not torch.isfinite(loss):

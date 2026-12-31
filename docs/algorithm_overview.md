@@ -135,8 +135,9 @@ The code turns the five steps of Section 3 into replaceable components. Reproduc
 
 ```text
 src/deepgs/
-├── api.py              # Public Python entry points: run, select, invert, load_model
-├── cli.py              # Command line: deepgs methods | validate-data | init | run | legacy
+├── api.py              # Public Python entry points: discover, run, select, invert, load_model, load_operator, predict
+├── discovery.py        # discover: both stages from arrays, without files
+├── cli.py              # Command line: deepgs methods | validate-data | init | run | predict | legacy
 ├── workflow.py         # Two-stage run: load data, build library, select, invert, save
 ├── experiment.py       # Schema-2 configuration: dataclasses and validation
 ├── capabilities.py     # Supported selector / soil / coefficient-form combinations
@@ -154,6 +155,10 @@ src/deepgs/
 ├── fixed_inversion.py  # Fixed-structure inversion stage
 ├── contracts.py        # Results passed between stages
 ├── artifacts.py        # Saving results and reloading models
+├── scenarios.py        # Several rainfall scenarios of one column, pooled for selection
+├── operators.py        # Operator network and repeated one-interval prediction
+├── operator_training.py  # Operator training constrained by the selected equation
+├── scenario_workflow.py  # Scenario run and the predict command
 ├── provenance.py       # File hashes and run manifests
 ├── physics.py          # van Genuchten K, D and their derivatives (single implementation)
 ├── utils.py            # Device selection, seeds, JSON output
@@ -162,7 +167,11 @@ src/deepgs/
 └── pipelines.py        # Historical pipelines: gsr, deepgs, extended_deepgs, spline_sr
 ```
 
-### 5.2 Where the original code went
+### 5.2 Operator for new rainfall
+
+The operator is an addition to the four published methods. It takes the rainfall and evaporation of one interval, the water content at the sensor depths at its start, and a depth and time, and returns the water content. Training minimizes the misfit at the sensor depths plus the residual of the selected equation at random depths and times below the evaporating layer. The equation's coefficients are learned together with the operator: functions of θ for homogeneous soil, and of θ and z (with interaction) for heterogeneous soil. Usage and test results are in the [operator guide](operator_guide.md).
+
+### 5.3 Where the original code went
 
 | Original file | Now in | Notes |
 |---|---|---|
@@ -176,11 +185,11 @@ src/deepgs/
 
 Public versions of the original code are at the Zenodo links in Section 1. For verification status, see [release validation](release_validation.md).
 
-### 5.3 Moving to PyTorch
+### 5.4 Moving to PyTorch
 
 TF1 depends on `tf.contrib` and runs only on old Python versions, which makes it unsuitable for new users to install. The numerical results of papers 1 and 2 are preserved on Zenodo, so the new repository uses PyTorch throughout and refers to the original Zenodo versions for exact reproduction.
 
-### 5.4 Acceptance baseline
+### 5.5 Acceptance baseline
 
 Each migrated generation had to pass these regression checks, so that integration would not break an algorithm:
 
@@ -190,6 +199,6 @@ Each migrated generation had to pass these regression checks, so that integratio
 4. CGSR: on the finite-difference library and a 5%-noise DNN library of the same simulation, it selects the same three terms. Already confirmed on the existing code.
 5. DeepGS, Extended-DeepGS and Spline-SR noise experiments: reproduce the recovery rates and errors reported in the papers. This requires the complete configurations on Zenodo and Text S3 of WRR4.
 
-### 5.5 Data
+### 5.6 Data
 
 The homogeneous example uses `intermediate/data/th.txt`, and the heterogeneous example uses `intermediate/data/loam_all_0.2/`. Data hashes, parameter assumptions and publication status are in [data provenance](data_provenance.md).

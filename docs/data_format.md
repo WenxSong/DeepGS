@@ -75,6 +75,32 @@ If a dataset provides equivalent NPZ and CSV files, the metadata picks one as th
 
 **Synthetic data.** `details` may point to an additional analytic reference file for explicit offline evaluation. Analytic equations, reference coefficients and source descriptions in metadata never enter structure selection or inversion constraints automatically.
 
+## Rainfall scenarios of one column
+
+To train an [operator](operator_guide.md), store several scenarios of the same column in one `scenarios.npz`:
+
+| Array | Shape | Units and conventions |
+|---|---|---|
+| `scenario_ids` | `(ns,)` | Unique text labels |
+| `split` | `(ns,)` | `train`, `validation` or `test` for each whole scenario |
+| `times`, `depths` | `(nt,)`, `(nz,)` | As above, shared by all scenarios |
+| `theta` | `(ns,nt,nz)` | Volumetric water content in [0,1] |
+| `forcing_edges` | `(ni+1,)` | Start and end of each forcing interval in days; equal lengths, each edge at an observation time |
+| `precipitation`, `evaporation` | `(ns,ni)` | Constant rate in each interval, m/day; `evaporation` may be the potential or the actual rate |
+
+The metadata of such a dataset also needs a `column` section:
+
+```yaml
+observations: scenarios.npz
+column:
+  lower_boundary: free_drainage
+  vegetation: none
+  evaporation_depth: 0.03        # m; evaporation is taken from the soil above this depth
+  evaporation_kind: potential    # or actual
+```
+
+An example is in `data/synthetic/scenario_demo/`.
+
 ## Validation and training
 
 ```bash

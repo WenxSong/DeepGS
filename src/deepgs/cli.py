@@ -66,6 +66,13 @@ def _build_parser():
     run.add_argument("config", type=Path)
     run.add_argument("--output", type=Path)
     run.add_argument("--device", default=None)
+    predict = commands.add_parser("predict", help="predict new rainfall scenarios with a trained operator")
+    predict.add_argument("model", type=Path, help="operator/model.pt of a finished run")
+    predict.add_argument("input", type=Path, help="scenario file, or forecast file without observations")
+    predict.add_argument("--depths", type=float, nargs="+", help="depths in metres; defaults to the sensor depths")
+    predict.add_argument("--split", choices=("train", "validation", "test"), help="only these scenarios of a scenario file")
+    predict.add_argument("--output", type=Path, required=True, help="new NPZ file")
+    predict.add_argument("--device", default="cpu")
     commands.add_parser("legacy", help="run a historical pipeline configuration")
     return parser
 
@@ -102,11 +109,35 @@ def _run_command(parser, args):
         result = execute(args.config, output=args.output, device=args.device)
     except (ValueError, OSError, NotImplementedError) as error:
         parser.error(str(error))
-    print(f"Selection {result.selection.status}: {list(result.selection.terms)}")
-    print(f"Inversion {result.inversion.status}")
+    if result.selection is not None:
+        print(f"Selection {result.selection.status}: {list(result.selection.terms)}")
+    operator = getattr(result, "operator", None)
+    if operator is not None:
+        print(f"Operator completed: validation RMSE {operator.metadata['validation_rmse']:.4f} at the sensor depths")
+    else:
+        print(f"Inversion {result.inversion.status}")
     print(f"Results saved to {result.artifacts['directory']}")
     if result.execution_status != "completed":
         raise SystemExit(1)
+
+
+def _predict_command(parser, args):
+    import numpy as np
+    from .api import predict as execute
+    if args.output.suffix.lower() != ".npz" or args.output.exists():
+        parser.error(f"--output must name a new .npz file: {args.output}")
+    try:
+        result = execute(args.model, args.input, args.depths, args.split, args.device)
+    except (ValueError, OSError) as error:
+        parser.error(str(error))
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(args.output, **{name: result[name] for name in ("scenario_ids", "times", "depths", "theta")})
+    for label, share in (("forcing intervals", result["forcing_outside_training"]), ("starting states", result["initial_outside_training"])):
+        if share > 0:
+            print(f"Warning: {share:.0%} of the {label} lie outside the training range; predictions there are extrapolation")
+    if result["rmse"]:
+        print("RMSE by depth (m): " + ", ".join(f"{depth}: {value:.4f}" for depth, value in result["rmse"].items()))
+    print(f"Predictions for {len(result['scenario_ids'])} scenarios saved to {args.output}")
 
 
 def main(argv=None) -> None:
@@ -121,7 +152,7 @@ def main(argv=None) -> None:
     parser = _build_parser()
     args = parser.parse_args(argv)
     handlers = {"methods": _methods_command, "validate-data": _validate_data_command,
-                "init": _init_command, "run": _run_command}
+                "init": _init_command, "run": _run_command, "predict": _predict_command}
     handlers[args.command](parser, args)
 
 

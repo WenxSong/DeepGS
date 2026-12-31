@@ -1,0 +1,32 @@
+# Rainfall-scenario example on simulated data; checks execution, not accuracy.
+# Bundled input: data/synthetic/scenario_demo/scenarios.npz
+schema_version: 2
+problem:
+  soil: homogeneous
+data:
+  path: ../data/synthetic/scenario_demo/scenarios.npz
+  format: scenarios
+  depths: [0.06, 0.26, 0.46]     # sensor depths used to train the operator
+preprocess:
+  differentiation: fd
+structure:
+  selector: group
+  grouping:
+    min_group_size: 100
+inversion:
+  enabled: false
+identification:
+  skip_after_forcing_change: 0.05
+operator:
+  enabled: true
+  constraint: selected           # selected, supplied (with terms) or none
+  training:
+    width: 32
+    rank: 32
+    steps: 1000
+    data_points: 1024
+    collocation_points: 256
+    pde_weight: 0.1
+    check_every: 200
+runtime:
+  device: cpu

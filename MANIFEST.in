@@ -12,6 +12,8 @@ include data/real/metadata.example.yaml
 include data/synthetic/heat_demo/metadata.yaml
 include data/synthetic/heat_demo/observations.npz
 include data/synthetic/heat_demo/observations.csv
+include data/synthetic/scenario_demo/metadata.yaml
+include data/synthetic/scenario_demo/scenarios.npz
 global-exclude th.txt *.npy
 recursive-include tests *.py
 prune intermediate

@@ -26,7 +26,7 @@ Tests distinguish real inversion from empty/no-knee skips. Short runs check exec
 - Repository: https://github.com/WenxSong/DeepGS (main), renamed from the existing DNN_GSR repository.
 - Confirm scope and license for each research dataset before public data distribution.
 - Check the CPU CI result on the repository's Actions page.
-- Review version/tag and citation metadata once the repository identity is settled. No new DOI deposition is claimed.
+- Publish 0.2.0: push the source, create the tag and Release, then upload the same files to PyPI as described in the [update guide](github_update.md). No new DOI deposition is claimed.
 
 These deployment items do not block a code-only package with documented data formats and an independent demonstration.
 

@@ -24,3 +24,5 @@ The [public Extended-DeepGS record](https://zenodo.org/records/14551650) is mark
 ## Demonstration data
 
 `examples/make_demo.py` generates an independent manufactured heat-equation profile, and the repository provides the same standard demonstration in `data/synthetic/heat_demo/`. The demonstration does not depend on the research inputs above and is not a scientific Richards-equation recovery result.
+
+`examples/make_scenario_demo.py` simulates the rainfall scenarios in `data/synthetic/scenario_demo/` with its own Richards solver. They are also independent of the research inputs.

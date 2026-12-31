@@ -47,7 +47,9 @@ def format_capabilities() -> str:
              "selector       soil           coefficient forms",
              "-------------- -------------- ------------------------------"]
     lines += [f"{item.selector:<14} {item.soil:<14} {', '.join(item.coefficient_forms)}" for item in CAPABILITIES]
-    lines += ["", "Use --selection-only with init to omit coefficient inversion.",
+    lines += ["", "Scenario data (data.format: scenarios): pooled selection with any selector above, then an optional",
+              "operator that predicts new rainfall for the same column (operator.enabled: true).",
+              "", "Use --selection-only with init to omit coefficient inversion.",
               "Polynomial inversion needs explicit coefficient signs; B-spline inversion is experimental.",
               "Quickstart budgets check execution; they do not establish recovery accuracy."]
     return "\n".join(lines)

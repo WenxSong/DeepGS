@@ -216,6 +216,9 @@ def run(source, *, device=None, output=None):
     requested_device = device or config.runtime.device
     target = resolve_device(None if requested_device == "auto" else requested_device)
     folder = _output_folder(source, output)
+    if config.data.format == "scenarios":
+        from .scenario_workflow import run_scenarios
+        return run_scenarios(source, config, target, folder)
     observations, inputs, dataset_report = _load_checked_observations(config)
     _check_differentiation_inputs(config, observations)
     folder.mkdir(parents=True, exist_ok=True)

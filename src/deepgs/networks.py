@@ -88,10 +88,14 @@ class HeterogeneousCoefficient(nn.Module):
 
     Empty fusion_hidden preserves the original additive a(theta) + b(z) model.
     Nonempty fusion_hidden enables interactions; it is an experimental extension.
+    input_bounds ((theta_min, theta_max), (z_min, z_max)) scales both inputs to [-1, 1];
+    without it they enter unscaled, as in the original model.
     """
 
-    def __init__(self, theta_hidden: Sequence[int], depth_hidden: Sequence[int], fusion_hidden: Sequence[int] = ()):
+    def __init__(self, theta_hidden: Sequence[int], depth_hidden: Sequence[int], fusion_hidden: Sequence[int] = (),
+                 input_bounds=None):
         super().__init__()
+        self.input_bounds = input_bounds
         self.theta_layers = _stack([1, *theta_hidden])
         self.depth_layers = _stack([1, *depth_hidden])
         merged_width = theta_hidden[-1] + depth_hidden[-1]
@@ -100,6 +104,8 @@ class HeterogeneousCoefficient(nn.Module):
 
     def forward(self, theta: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
         a, b = theta, z
+        if self.input_bounds is not None:
+            a, b = (2 * (x - low) / (high - low) - 1 for x, (low, high) in zip((a, b), self.input_bounds))
         for layer in self.theta_layers:
             a = torch.tanh(layer(a))
         for layer in self.depth_layers:

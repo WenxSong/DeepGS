@@ -33,7 +33,10 @@ def required_order(names: list[str]) -> int:
 
 @dataclass
 class CandidateLibrary:
-    """Rows are sample points. depth is present when coefficients may depend on depth."""
+    """Rows are sample points. depth is present when coefficients may depend on depth.
+
+    scenario holds one text id per row when the rows were pooled from several scenarios.
+    """
 
     theta: np.ndarray
     terms: np.ndarray
@@ -41,6 +44,7 @@ class CandidateLibrary:
     names: list[str]
     depth: np.ndarray | None = None
     time: np.ndarray | None = None
+    scenario: np.ndarray | None = None
 
     def __post_init__(self):
         if self.terms.ndim != 2 or self.theta.ndim != 2 or self.theta_t.ndim != 2:
@@ -58,6 +62,8 @@ class CandidateLibrary:
             if coordinate is not None:
                 if coordinate.shape != self.theta.shape or not np.isfinite(coordinate).all():
                     raise ValueError(f"Library {name} must be finite with shape {self.theta.shape}")
+        if self.scenario is not None and (self.scenario.shape != self.theta.shape or self.scenario.dtype.kind != "U"):
+            raise ValueError(f"Library scenario must be a text array with shape {self.theta.shape}")
 
     @property
     def feature_names(self) -> list[str]:
@@ -67,8 +73,33 @@ class CandidateLibrary:
         extra = {} if self.depth is None else {"depth": self.depth}
         if self.time is not None:
             extra["time"] = self.time
+        if self.scenario is not None:
+            extra["scenario"] = self.scenario
         np.savez_compressed(path, theta=self.theta, terms=self.terms, theta_t=self.theta_t,
                             names=np.asarray(self.names), **extra)
+
+    def take(self, rows: np.ndarray) -> "CandidateLibrary":
+        """The same library restricted to a boolean mask or index array of rows."""
+        optional = {name: None if getattr(self, name) is None else getattr(self, name)[rows]
+                    for name in ("depth", "time", "scenario")}
+        return CandidateLibrary(self.theta[rows], self.terms[rows], self.theta_t[rows], list(self.names), **optional)
+
+
+def pool_libraries(libraries: list[CandidateLibrary], scenario_ids: list[str]) -> CandidateLibrary:
+    """Stack the rows of separate scenarios of one soil column, recording where each row came from."""
+    if not libraries or len(libraries) != len(scenario_ids) or len(set(scenario_ids)) != len(scenario_ids):
+        raise ValueError("Pooling needs at least one library and one unique scenario id for each")
+    first = libraries[0]
+    for library in libraries:
+        if library.names != first.names:
+            raise ValueError("Cannot pool libraries with different term names or order")
+        if library.depth is None or library.time is None or library.scenario is not None:
+            raise ValueError("Pooled libraries need depth and time coordinates and must not be pooled already")
+    stack = lambda name: np.concatenate([getattr(library, name) for library in libraries])
+    return CandidateLibrary(
+        theta=stack("theta"), terms=stack("terms"), theta_t=stack("theta_t"), names=first.names.copy(),
+        depth=stack("depth"), time=stack("time"),
+        scenario=np.repeat(np.asarray(scenario_ids, dtype=str), [len(library.theta) for library in libraries])[:, None])
 
 
 def average_libraries(libraries: list[CandidateLibrary]) -> CandidateLibrary:
@@ -81,7 +112,7 @@ def average_libraries(libraries: list[CandidateLibrary]) -> CandidateLibrary:
             raise ValueError("Cannot average libraries with different term names or order")
         if any(getattr(library, key).shape != getattr(first, key).shape for key in ("theta", "terms", "theta_t")):
             raise ValueError("Cannot average libraries with different row counts or shapes")
-        for coordinate in ("depth", "time"):
+        for coordinate in ("depth", "time", "scenario"):
             a, b = getattr(first, coordinate), getattr(library, coordinate)
             if (a is None) != (b is None) or (a is not None and not np.array_equal(a, b)):
                 raise ValueError(f"Cannot average libraries with different {coordinate} coordinates or row order")
@@ -92,6 +123,7 @@ def average_libraries(libraries: list[CandidateLibrary]) -> CandidateLibrary:
         names=first.names.copy(),
         depth=None if first.depth is None else first.depth.copy(),
         time=None if first.time is None else first.time.copy(),
+        scenario=None if first.scenario is None else first.scenario.copy(),
     )
 
 

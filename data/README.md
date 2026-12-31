@@ -5,10 +5,13 @@ Synthetic and real observations use the same files and units:
 ```text
 data/
 ├── synthetic/
-│   └── heat_demo/
+│   ├── heat_demo/
+│   │   ├── metadata.yaml
+│   │   ├── observations.npz
+│   │   └── observations.csv
+│   └── scenario_demo/
 │       ├── metadata.yaml
-│       ├── observations.npz
-│       └── observations.csv
+│       └── scenarios.npz
 └── real/
     ├── README.md
     └── metadata.example.yaml
@@ -16,11 +19,11 @@ data/
 
 | Category | Contents |
 |---|---|
-| [synthetic](synthetic/README.md) | Independent manufactured heat-equation demonstration |
+| [synthetic](synthetic/README.md) | Independent demonstrations: a manufactured heat equation and rainfall scenarios of one column |
 | [real](real/README.md) | Six standardized local soil-column cases; public instructions and metadata template |
 
 Each dataset has `metadata.yaml` pointing to one observations file. The included
-NPZ and CSV representations of the synthetic demonstration contain the same
+NPZ and CSV files of `heat_demo` contain the same
 observations. Time is elapsed **days**, depth is **metres positive downward**,
 and water content is a **volume fraction**.
 

@@ -11,6 +11,10 @@ deepgs validate-data data/synthetic/heat_demo
 This is a small tool demonstration, not a Richards-equation recovery benchmark.
 Short training on it checks execution and does not establish recovery accuracy.
 
+`scenario_demo/` contains 16 rainfall scenarios of one homogeneous bare-soil column,
+simulated by `examples/make_scenario_demo.py`. It demonstrates the
+[operator workflow](../../docs/operator_guide.md) and is also too small to judge accuracy.
+
 Additional synthetic datasets should each have a separate directory with
 `metadata.yaml` and one canonical observations file. Record the generator,
 settings and seed in `details` where applicable. Analytic coefficients or

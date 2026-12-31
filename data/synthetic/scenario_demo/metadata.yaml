@@ -1,0 +1,23 @@
+schema_version: 1
+name: scenario_demo
+kind: synthetic
+observations: scenarios.npz
+units:
+  time: day
+  depth: m
+  water_content: fraction
+depth_positive: down
+time_origin: start_of_simulation
+source: Simulated by examples/make_scenario_demo.py
+license: MIT
+column:
+  lower_boundary: free_drainage
+  vegetation: none
+  evaporation_depth: 0.03
+  evaporation_kind: potential
+details:
+  generator: examples/make_scenario_demo.py
+  column: homogeneous
+  scenarios: 16
+  days: 3
+  seed: 1

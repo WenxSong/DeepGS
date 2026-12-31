@@ -42,7 +42,12 @@ class LibraryArtifact:
             value = np.ascontiguousarray(array, dtype="<f8")
             digest.update(str(value.shape).encode())
             digest.update(value.tobytes())
-        for array in (library.theta, library.terms, library.theta_t, library.depth, getattr(library, "time", None), z, t):
+        scenario = getattr(library, "scenario", None)
+        if scenario is not None:  # absent for a single profile, whose fingerprint is unchanged
+            ids, codes = np.unique(scenario, return_inverse=True)
+            digest.update(json.dumps(ids.tolist()).encode())
+            digest.update(np.ascontiguousarray(codes.ravel(), dtype="<i8").tobytes())
+        for array in (library.theta, library.terms, library.theta_t, library.depth, getattr(library, "time", None), scenario, z, t):
             if array is not None:
                 array.setflags(write=False)
         object.__setattr__(self, "library", library)
@@ -126,8 +131,25 @@ class InversionResult:
 
 
 @dataclass(frozen=True)
+class OperatorResult:
+    """A trained operator; terms is empty and coefficients is None without an equation constraint."""
+
+    terms: tuple[str, ...]
+    operator: object
+    coefficients: object | None
+    history: tuple
+    metadata: dict
+
+    def summary(self):
+        keys = ("constraint", "soil", "evaporation_depth", "validation_rmse", "kept_step", "structure_fingerprint")
+        return dict(status="completed", terms=list(self.terms), **{k: self.metadata[k] for k in keys},
+                    sensor_depths=self.operator.spec["sensor_depths"], interval_days=self.operator.spec["duration"])
+
+
+@dataclass(frozen=True)
 class RunResult:
     execution_status: str
-    selection: SelectionResult
+    selection: SelectionResult | None
     inversion: InversionResult
     artifacts: dict
+    operator: OperatorResult | None = None

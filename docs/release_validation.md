@@ -67,3 +67,16 @@ Documentation and generated report text were translated to English. Long functio
 | Wheel installed outside the repository: `methods`, `init`, demo run with inversion | All passed |
 
 Remote CI results are on the repository's Actions page.
+
+## Version 0.2.0: array interface, rainfall scenarios and PyPI packaging (2026-12-31)
+
+`deepgs.discover` runs both stages from NumPy arrays. Rainfall scenarios of one column can be pooled for structure selection, and an operator constrained by the selected equation predicts new rainfall. The behaviour of the existing two-stage configurations is unchanged.
+
+| Check | Result |
+|---|---|
+| Local full regression | 352 passed |
+| Wheel installed in a new virtual environment with current releases of all dependencies (NumPy 2.6, pandas 3.1, SciPy 1.18, scikit-learn 1.10, PyTorch 2.16; Windows, CPU) | 327 passed, 25 skipped because the local research data are absent |
+| `twine check --strict` on the wheel and source package | Passed |
+| Front-page example and command line from an empty folder | Passed |
+
+Linux and macOS are covered only by the repository's CI, which runs on Linux. Prediction accuracy of the operator is reported separately in the [operator guide](operator_guide.md#test-results).

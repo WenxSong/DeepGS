@@ -125,6 +125,51 @@ class InversionConfig:
 
 
 @dataclass
+class IdentificationConfig:
+    """Rows of the pooled library used for structure selection from several scenarios."""
+
+    scenarios: list[str] | None = None  # None uses every training scenario
+    depths: list[float] | None = None  # None uses every depth with a stencil below the evaporating layer
+    skip_after_forcing_change: float = 0.0
+
+
+@dataclass(frozen=True)
+class OperatorSettings:
+    width: int = 64
+    hidden_layers: int = 3
+    rank: int = 64
+    activation: str = "silu"
+    network: NetworkConfig | None = None  # None: fusion for heterogeneous soil, package default otherwise
+    steps: int = 20000
+    learning_rate: float = 1e-3
+    data_points: int = 4096
+    collocation_points: int = 2048
+    pde_weight: float = 1.0
+    margin: float = 0.01
+    check_every: int = 500
+    seed: int = 0
+
+    def __post_init__(self):
+        for name in ("width", "hidden_layers", "rank", "steps", "data_points", "collocation_points", "check_every",
+                     "learning_rate", "pde_weight"):
+            if not getattr(self, name) > 0:
+                raise ValueError(f"Operator setting {name} must be positive")
+        if self.margin < 0 or self.seed < 0:
+            raise ValueError("Operator margin and seed must be nonnegative")
+        if self.activation not in ("tanh", "sin", "silu"):
+            raise ValueError("Operator activation is unsupported")
+
+
+@dataclass
+class OperatorConfig:
+    enabled: bool = False
+    constraint: str = "selected"
+    terms: list[str] | None = None  # only for constraint: supplied
+    evaporation_depth: float | None = None  # None reads it from the dataset metadata
+    training: OperatorSettings = dc_field(default_factory=OperatorSettings)
+
+
+@dataclass
 class RuntimeConfig:
     device: str = "auto"
     save_library: bool = False
@@ -139,10 +184,17 @@ class ExperimentConfig:
     library: LibraryConfig = dc_field(default_factory=LibraryConfig)
     structure: StructureConfig = dc_field(default_factory=StructureConfig)
     inversion: InversionConfig = dc_field(default_factory=InversionConfig)
+    identification: IdentificationConfig = dc_field(default_factory=IdentificationConfig)
+    operator: OperatorConfig = dc_field(default_factory=OperatorConfig)
     runtime: RuntimeConfig = dc_field(default_factory=RuntimeConfig)
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+    @property
+    def uses_selection(self) -> bool:
+        """False only when an operator is trained freely or under a supplied equation."""
+        return not self.operator.enabled or self.operator.constraint == "selected"
 
     def validate(self) -> "ExperimentConfig":
         return validate_experiment(self)
@@ -214,7 +266,7 @@ def _field(config, name):
 
 def _validate_data(d):
     _require(bool(d.path.strip()), "data.path is required")
-    _require(d.format in (None, "txt", "npz", "csv"), "data.format must be txt, npz or csv")
+    _require(d.format in (None, "txt", "npz", "csv", "scenarios"), "data.format must be txt, npz, csv or scenarios")
     _require(d.units.time in ("day", "hour", "minute", "second"), "Unsupported data.units.time")
     _require(d.units.depth in ("m", "cm", "mm"), "Unsupported data.units.depth")
     _require(d.units.water_content in ("fraction", "percent"), "Unsupported data.units.water_content")
@@ -309,6 +361,37 @@ def _validate_inversion(inv, selector, soil, max_order):
     _require(0 <= inv.collocation.dynamic_fraction <= 1, "inversion.collocation.dynamic_fraction must be in [0,1]")
 
 
+def _validate_scenarios(config):
+    """Scenario data lead to pooled selection and the operator; one profile leads to inversion."""
+    d, ident, op = config.data, config.identification, config.operator
+    if d.format != "scenarios":
+        _require(not op.enabled, "operator training requires data.format: scenarios")
+        _require(ident == IdentificationConfig(), "identification applies only to data.format: scenarios")
+        return
+    _require(not config.inversion.enabled, "inversion uses one profile; set inversion.enabled: false for data.format: scenarios")
+    _require(d.units == UnitsConfig(), "scenario files always use day, m and fraction")
+    _require(d.noise == 0 and not d.resample_minutes, "data.noise and data.resample_minutes do not apply to scenario files")
+    _require(op.constraint in ("selected", "supplied", "none"), "operator.constraint must be selected, supplied or none")
+    if config.uses_selection:
+        _require(config.preprocess.differentiation == "fd",
+                 "pooled scenarios support only preprocess.differentiation: fd in this release")
+    for name in ("scenarios", "depths"):
+        chosen = getattr(ident, name)
+        _require(chosen is None or bool(chosen), f"identification.{name} cannot be empty")
+    _positive(ident.skip_after_forcing_change, "identification.skip_after_forcing_change", True)
+    known = {"1", *term_names(4)}
+    _require((op.constraint == "supplied") == (op.terms is not None), "operator.terms is required for, and only for, constraint: supplied")
+    _require(op.terms is None or (bool(op.terms) and len(set(op.terms)) == len(op.terms) and set(op.terms) <= known),
+             "operator.terms must be unique candidate term IDs")
+    if op.evaporation_depth is not None:
+        _positive(op.evaporation_depth, "operator.evaporation_depth", True)
+    network = op.training.network
+    if network is not None:
+        _require(network.architecture in ("additive", "fusion"), "Unsupported operator.training.network.architecture")
+        _require(config.problem.soil != "homogeneous" or network.architecture == "additive",
+                 "operator.training.network.architecture=fusion applies only to heterogeneous soil")
+
+
 def validate_experiment(config: ExperimentConfig) -> ExperimentConfig:
     """Validate every field, also when a caller constructed/mutated dataclasses."""
     _require(isinstance(config, ExperimentConfig), "Expected ExperimentConfig")
@@ -320,6 +403,7 @@ def validate_experiment(config: ExperimentConfig) -> ExperimentConfig:
     _validate_library(config.library)
     _validate_structure(config.structure, config.problem.soil)
     _validate_inversion(config.inversion, config.structure.selector, config.problem.soil, config.library.max_order)
+    _validate_scenarios(config)
     device = config.runtime.device
     _require(device in ("auto", "cpu", "cuda") or (device.startswith("cuda:") and device[5:].isdigit()),
              "runtime.device must be auto, cpu or cuda[:index]")

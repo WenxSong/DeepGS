@@ -20,8 +20,12 @@ def _input(theta, bounds):
 
 
 class NetworkCoefficient(nn.Module):
-    def __init__(self, terms, soil, bounds, settings: NetworkConfig):
+    """depth_bounds scales the inputs of heterogeneous coefficients; None keeps them unscaled."""
+
+    def __init__(self, terms, soil, bounds, settings: NetworkConfig, depth_bounds=None):
         super().__init__()
+        if depth_bounds is not None and (soil != "heterogeneous" or not depth_bounds[0] < depth_bounds[1]):
+            raise ValueError("depth_bounds needs heterogeneous soil and a positive depth range")
         self.terms = tuple(terms)
         self.soil = soil
         self.register_buffer("theta_bounds", torch.as_tensor(bounds, dtype=torch.float64))
@@ -29,11 +33,15 @@ class NetworkCoefficient(nn.Module):
             self.branches = nn.ModuleList(StateCoefficient(settings.hidden_sizes, *bounds) for _ in terms)
         elif soil == "heterogeneous":
             fusion = settings.fusion_hidden if settings.architecture == "fusion" else ()
-            self.branches = nn.ModuleList(HeterogeneousCoefficient(settings.theta_hidden, settings.depth_hidden, fusion) for _ in terms)
+            scaling = None if depth_bounds is None else (tuple(bounds), tuple(depth_bounds))
+            self.branches = nn.ModuleList(HeterogeneousCoefficient(settings.theta_hidden, settings.depth_hidden, fusion, scaling)
+                                          for _ in terms)
         else:
             raise ValueError("Unsupported soil type")
         self._spec = dict(form="network", soil=soil, terms=list(terms), theta_bounds=list(bounds),
                           settings=deepcopy(settings.__dict__))
+        if depth_bounds is not None:
+            self._spec["depth_bounds"] = list(depth_bounds)
 
     @property
     def spec(self):
@@ -113,7 +121,7 @@ def coefficient_from_spec(spec):
     """Reconstruct architecture before a checkpoint loader applies state_dict."""
     form, terms, soil, bounds = spec["form"], spec["terms"], spec["soil"], spec["theta_bounds"]
     if form == "network":
-        return NetworkCoefficient(terms, soil, bounds, NetworkConfig(**spec["settings"]))
+        return NetworkCoefficient(terms, soil, bounds, NetworkConfig(**spec["settings"]), spec.get("depth_bounds"))
     if form == "polynomial" and soil == "homogeneous":
         return PolynomialCoefficient(terms, bounds, spec["signs"])
     if form == "bspline" and soil == "homogeneous":

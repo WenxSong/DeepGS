@@ -1,15 +1,24 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "deepgs"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Data-driven discovery of soil water flow equations: group sparsity, physics-informed learning and spline regularization"
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Wenxiang Song" }]
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["soil water", "Richards equation", "equation discovery", "sparse regression", "PINN", "hydrology"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Hydrology",
+]
 dependencies = [
     "numpy>=1.24",
     "scipy>=1.10",
@@ -22,6 +31,8 @@ dependencies = [
 
 [project.urls]
 Repository = "https://github.com/WenxSong/DeepGS"
+Homepage = "https://github.com/WenxSong/DeepGS"
+Issues = "https://github.com/WenxSong/DeepGS/issues"
 Documentation = "https://github.com/WenxSong/DeepGS/blob/main/docs/two_stage_guide.md"
 
 [project.optional-dependencies]
@@ -29,6 +40,9 @@ dev = ["pytest>=7.0"]
 
 [project.scripts]
 deepgs = "deepgs.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "deepgs.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

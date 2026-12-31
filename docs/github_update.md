@@ -1,41 +1,73 @@
-# Updating the original DNN_GSR repository to DeepGS
+# Updating the GitHub repository
 
-- Original repository: https://github.com/WenxSong/DNN_GSR
-- Current address: https://github.com/WenxSong/DeepGS, default branch `main`
+- Repository: https://github.com/WenxSong/DeepGS, default branch `main`
+- Renamed from: https://github.com/WenxSong/DNN_GSR
 
-The original repository was renamed first and its files then updated, which preserves the Git history. This document records the steps for repeating such an update.
+The local project folder is itself the Git repository. Edit, commit and push from that one folder; no separate publication copy is needed. Local materials stay in the same folder and are excluded by `.gitignore`.
 
-## 1. Rename the repository
+## 1. Publish a change
 
-Open the original DNN_GSR repository, go to **Settings → General → Repository name**, enter **DeepGS** and click **Rename**. Links to the old repository redirect to the new address. To keep that redirect working, do not create a new DNN_GSR repository under the same account.
+With GitHub Desktop, open the project folder once with **File → Add local repository**. For each update:
 
-## 2. Update the code
+1. Click **Fetch origin**, and pull if there are new commits.
+2. Edit the files and run the tests with `python -m pytest -q`.
+3. Review **Changes**, enter a commit message and click **Commit to main**.
+4. Click **Push origin**, then check the CPU tests on the repository's Actions page.
 
-1. Sign in to GitHub Desktop and choose **File → Clone repository → URL**. Enter https://github.com/WenxSong/DeepGS and clone the `main` branch into a new empty folder, for example `E:\DeepGS_publish`.
-2. In the clone, remove the old `data/`, `step1_auto_diff.py`, `step1_finite_diff.py` and `step2_sparse_regression.py`. The old version stays in the Git history. Keep the hidden `.git/`.
-3. Open `intermediate\github_upload_files` in this working folder and copy all of its contents into the clone. This is the publication copy with local materials excluded; it includes `.github/` and `.gitignore`. Keep the clone's own `.git/`.
-4. Return to GitHub Desktop and review **Changes**. Enter the commit message `Update DNN-GSR to DeepGS Toolkit`, click **Commit to main**, then **Push origin**.
+The same steps on the command line, from the project folder:
 
-If you already have a clone of the original repository, run this once in that clone, then follow the update and commit steps above:
+```bash
+git pull --ff-only
+python -m pytest -q
+git status
+git add <changed files>
+git commit -m "Describe the change"
+git push
+```
+
+## 2. Keep local materials local
+
+Git ignores `intermediate/` and the soil-column cases in `data/real/`; see the [directory layout](directory_layout.md). To list what is ignored:
+
+```bash
+git status --ignored
+```
+
+- Do not use `git add -f` on these paths. It overrides `.gitignore`.
+- Do not run `git clean` with `-x` or `-X`. Combined with `-f`, these options permanently delete ignored files, including the local research data.
+- Back up these materials separately. GitHub does not hold a copy.
+
+## 3. Publish a release
+
+Version v0.1.0 is [already released](https://github.com/WenxSong/DeepGS/releases/tag/v0.1.0). For a new version:
+
+1. Update the version number in `src/deepgs/__init__.py` and `CITATION.cff`; `pyproject.toml` reads it from the package. Commit, push and wait for CI to pass.
+2. Move the old packages out of `intermediate/releases/current/`, then build the new ones:
+
+   ```bash
+   python -m build --outdir intermediate/releases/current
+   ```
+
+3. On GitHub, create a Release with a new version tag and attach the wheel and source package from that folder.
+4. Upload the same two files to PyPI, so that `pip install deepgs` works:
+
+   ```bash
+   python -m twine check intermediate/releases/current/*
+   python -m twine upload intermediate/releases/current/*
+   ```
+
+   Enter `__token__` as the user name and a PyPI API token as the password. Push to GitHub first, because the PyPI page links to the documentation there.
+
+A version number can be used only once on PyPI: an uploaded file cannot be replaced, even after deletion. To rehearse, upload to the separate test site with `--repository testpypi`; it needs its own account and token.
+
+## Repository history
+
+The original DNN_GSR repository was renamed to DeepGS and its files then updated, which preserved the Git history. The [original code before the update](https://github.com/WenxSong/DeepGS/tree/32058cc16ae3493598d7a775f75d8b390eda4c01) remains available.
+
+Links to the old repository redirect to the new address. To keep that redirect working, do not create a new DNN_GSR repository under the same account. A clone that still uses the old address can be updated with:
 
 ```bash
 git remote set-url origin https://github.com/WenxSong/DeepGS.git
 ```
 
-This command cannot run directly in a source working folder without `.git`.
-
-Copying over files of the same name does not remove old scripts, and `.gitignore` does not stop tracking old files, so check that the old files are deleted. A normal commit preserves the history; no force-push or repository rebuild is needed.
-
-## 3. Check and release
-
-Check the GitHub home page and Actions. Once CI has finished, you can create a v0.1.0 Release and attach the wheel and source package from `intermediate/releases/current/`.
-
-The software's display name stays **DeepGS Toolkit**, and the Python package and command are both **deepgs**. The DNN-GSR name and paper citations are retained. The [original code before the update](https://github.com/WenxSong/DeepGS/tree/32058cc16ae3493598d7a775f75d8b390eda4c01) remains reachable by the same commit hash after the rename.
-
-Suggested About description:
-
-> DeepGS Toolkit: sparse structure selection and physics-informed coefficient inversion for soil water flow equations.
-
-The README gives the quick-start commands, and the user guide has the detailed options.
-
-Official documentation: [renaming a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository), [cloning with GitHub Desktop](https://docs.github.com/en/desktop/adding-and-cloning-repositories/cloning-and-forking-repositories-from-github-desktop), [pushing commits](https://docs.github.com/en/desktop/making-changes-in-a-branch/pushing-changes-to-github-from-github-desktop).
+Official documentation: [adding a local repository](https://docs.github.com/en/desktop/adding-and-cloning-repositories/adding-a-repository-from-your-local-computer-to-github-desktop), [pushing changes](https://docs.github.com/en/desktop/making-changes-in-a-branch/pushing-changes-to-github-from-github-desktop), [managing releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).
