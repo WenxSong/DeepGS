@@ -6,12 +6,12 @@ import numpy as np
 import pytest
 import yaml
 
-from deepgs.cli import main
-from deepgs.data import Observations
-from deepgs.datasets import (load_standard_csv, load_standard_npz, validate_dataset,
+from soilwadi.cli import main
+from soilwadi.data import Observations
+from soilwadi.datasets import (load_standard_csv, load_standard_npz, validate_dataset,
                              validate_observations)
-from deepgs.experiment import load_experiment
-from deepgs.workflow import _dataset_provenance, load_data
+from soilwadi.experiment import load_experiment
+from soilwadi.workflow import _dataset_provenance, load_data
 
 
 def arrays():

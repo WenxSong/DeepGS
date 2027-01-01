@@ -1,6 +1,6 @@
 # Discovering soil water flow equations from data: methods and integration
 
-This document describes the four published methods behind DeepGS Toolkit and how their code was integrated. All four are successive iterations of one approach, variants of SINDy that recover the structure and coefficients of a governing equation from observed water content. The description is based on the four papers and their code.
+This document describes the four published methods behind SoilWaDi and how their code was integrated. All four are successive iterations of one approach, variants of SINDy that recover the structure and coefficients of a governing equation from observed water content. The description is based on the four papers and their code.
 
 > **Current architecture (2026-10-31).** The software's main workflow is *structure selection → fixed-structure PINN inversion*; it no longer alternates between selecting a structure and training. This document also covers the original methods and the historical implementation.
 >
@@ -13,7 +13,7 @@ This document distinguishes the original methods, the integrated implementation 
 
 ## 1. The four generations at a glance
 
-| Generation | Method | Paper | Problem addressed | `deepgs` pipeline |
+| Generation | Method | Paper | Problem addressed | Legacy `pipeline` name |
 |---|---|---|---|---|
 | 1 | Group sparse regression (DNN-GSR) | Song et al., 2022, WRR, [10.1029/2022WR031926](https://doi.org/10.1029/2022WR031926) | Coefficients vary with θ, which ordinary SINDy cannot handle | `gsr` |
 | 2 | DeepGS | Song et al., 2023, WRR, [10.1029/2022WR034122](https://doi.org/10.1029/2022WR034122) | Derivatives are unreliable when observations are sparse and noisy | `deepgs` |
@@ -134,10 +134,10 @@ Nonnegative coefficients fix the sign, the direction of monotonicity and the dir
 The code turns the five steps of Section 3 into replaceable components. Reproducing a paper's accuracy and the validity of a new combination must each be verified separately. Spline structure selection does not currently support depth-dependent grouping.
 
 ```text
-src/deepgs/
+src/soilwadi/
 ├── api.py              # Public Python entry points: discover, run, select, invert, load_model, load_operator, predict
 ├── discovery.py        # discover: both stages from arrays, without files
-├── cli.py              # Command line: deepgs methods | validate-data | init | run | predict | legacy
+├── cli.py              # Command line: soilwadi methods | validate-data | init | run | predict | legacy
 ├── workflow.py         # Two-stage run: load data, build library, select, invert, save
 ├── experiment.py       # Schema-2 configuration: dataclasses and validation
 ├── capabilities.py     # Supported selector / soil / coefficient-form combinations

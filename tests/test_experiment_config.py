@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from deepgs.experiment import ExperimentConfig, load_experiment, validate_experiment
+from soilwadi.experiment import ExperimentConfig, load_experiment, validate_experiment
 
 
 def minimal():

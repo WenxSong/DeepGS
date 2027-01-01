@@ -12,13 +12,13 @@ import numpy as np
 import torch
 
 from common import ROOT, TRUE_TERMS, environment, fingerprint, support_score
-from deepgs.data import load_profile_txt
-from deepgs.grouping import build_system
-from deepgs.library import CandidateLibrary, library_at_points, term_names
-from deepgs.networks import FieldNetwork
-from deepgs.pinn import fit_field
-from deepgs.sparse import sgtr_path, aic_score
-from deepgs.utils import save_json, set_seed
+from soilwadi.data import load_profile_txt
+from soilwadi.grouping import build_system
+from soilwadi.library import CandidateLibrary, library_at_points, term_names
+from soilwadi.networks import FieldNetwork
+from soilwadi.pinn import fit_field
+from soilwadi.sparse import sgtr_path, aic_score
+from soilwadi.utils import save_json, set_seed
 
 
 def scan(lib, truth):
@@ -49,7 +49,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     provenance = dict(kind="development_sweep", steps=args.steps, device=args.device, seeds=args.seeds, noise=args.noise,
                       soils=args.soils, environment=environment(),
-                      source=[fingerprint(p) for p in sorted((ROOT / "src/deepgs").glob("*.py"))] + [fingerprint(Path(__file__))],
+                      source=[fingerprint(p) for p in sorted((ROOT / "src/soilwadi").glob("*.py"))] + [fingerprint(Path(__file__))],
                       data=[fingerprint(ROOT / "intermediate/data/th.txt"), fingerprint(ROOT / "intermediate/data/loam_all_0.2/th.txt")])
     manifest = args.output / "manifest.json"
     if manifest.exists() and json.loads(manifest.read_text(encoding="utf-8")) != provenance:

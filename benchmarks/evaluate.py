@@ -6,8 +6,8 @@ from pathlib import Path
 import numpy as np
 
 from common import ROOT, TRUE_TERMS, relative_l2, support_score
-from deepgs.physics import SOILS, load_heterogeneous_soil
-from deepgs.utils import save_json
+from soilwadi.physics import SOILS, load_heterogeneous_soil
+from soilwadi.utils import save_json
 
 
 def _score_v2(folder, manifest, bounds, reference_soil):

@@ -2,7 +2,7 @@ include README.md
 include LICENSE CITATION.cff
 include .gitignore
 recursive-include .github/workflows *.yml
-recursive-include src/deepgs/templates *.yaml
+recursive-include src/soilwadi/templates *.yaml
 recursive-include examples *.py
 recursive-include configs *.yaml
 recursive-include benchmarks *.py *.md

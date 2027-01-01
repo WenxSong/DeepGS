@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 import torch
 
-from deepgs.library import (CandidateLibrary, average_libraries, finite_difference_library, library_at_points,
+from soilwadi.library import (CandidateLibrary, average_libraries, finite_difference_library, library_at_points,
                             required_order, term_names)
 
 

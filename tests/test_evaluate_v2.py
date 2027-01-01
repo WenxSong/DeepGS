@@ -11,7 +11,7 @@ import pytest
 def evaluator(monkeypatch):
     directory = Path(__file__).resolve().parents[1] / "benchmarks"
     monkeypatch.syspath_prepend(str(directory))
-    spec = importlib.util.spec_from_file_location("deepgs_benchmark_evaluate", directory / "evaluate.py")
+    spec = importlib.util.spec_from_file_location("soilwadi_benchmark_evaluate", directory / "evaluate.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

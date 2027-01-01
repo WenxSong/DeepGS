@@ -13,9 +13,9 @@ For one observed profile, use the [two-stage workflow](two_stage_guide.md) inste
 ## Quick start
 
 ```bash
-deepgs validate-data data/synthetic/scenario_demo
-deepgs run configs/operator_demo.yaml --device cpu --output intermediate/runs/operator_demo
-deepgs predict intermediate/runs/operator_demo/operator/model.pt data/synthetic/scenario_demo/scenarios.npz --split test --depths 0.06 0.16 0.26 --output intermediate/runs/operator_demo/test_prediction.npz
+soilwadi validate-data data/synthetic/scenario_demo
+soilwadi run configs/operator_demo.yaml --device cpu --output intermediate/runs/operator_demo
+soilwadi predict intermediate/runs/operator_demo/operator/model.pt data/synthetic/scenario_demo/scenarios.npz --split test --depths 0.06 0.16 0.26 --output intermediate/runs/operator_demo/test_prediction.npz
 ```
 
 The run takes about a minute on a CPU. It checks that the workflow runs; 12 training scenarios and 1000 steps are far too few for an accurate operator.
@@ -25,7 +25,7 @@ The run takes about a minute on a CPU. It checks that the workflow runs; 12 trai
 A dataset folder holds `scenarios.npz` and `metadata.yaml`. The arrays are described in the [data format](data_format.md#rainfall-scenarios-of-one-column).
 
 - All scenarios must come from the same column, with the same lower boundary and no vegetation.
-- Assign whole scenarios to `train`, `validation` or `test`. The test scenarios are never used by `deepgs run`.
+- Assign whole scenarios to `train`, `validation` or `test`. The test scenarios are never used by `soilwadi run`.
 - Structure selection uses finite differences, so it needs equally spaced depths and little noise. If you only have a few sensor depths, supply the equation yourself (see `constraint` below).
 
 To generate a larger example, or a column whose conductivity decreases with depth:
@@ -68,7 +68,7 @@ If no structure is selected, the operator is skipped and `summary.json` reports 
 
 ## Predict
 
-`deepgs predict MODEL INPUT --output FILE.npz` accepts two kinds of input.
+`soilwadi predict MODEL INPUT --output FILE.npz` accepts two kinds of input.
 
 - **A scenario file.** Prediction starts from the first observed profile, and the error at each observed depth is printed. Use `--split test` once, after all choices are made.
 - **A forecast file** without later observations:
@@ -89,10 +89,10 @@ The output holds `theta` with shape `(n_scenarios, n_times, n_depths)`. The comm
 The same functions are available in Python:
 
 ```python
-import deepgs
+import soilwadi
 
-result = deepgs.run("configs/operator_demo.yaml", device="cpu", output="intermediate/runs/operator_python")
-prediction = deepgs.predict("intermediate/runs/operator_python/operator/model.pt", "forecast.npz", depths=[0.1, 0.2])
+result = soilwadi.run("configs/operator_demo.yaml", device="cpu", output="intermediate/runs/operator_python")
+prediction = soilwadi.predict("intermediate/runs/operator_python/operator/model.pt", "forecast.npz", depths=[0.1, 0.2])
 ```
 
 ## Test results

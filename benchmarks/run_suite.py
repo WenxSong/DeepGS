@@ -16,8 +16,8 @@ import yaml
 
 from common import ROOT, environment, fingerprint
 from evaluate import score_run
-from deepgs.config import load_config
-from deepgs.utils import save_json
+from soilwadi.config import load_config
+from soilwadi.utils import save_json
 
 CASES = {"gsr_fd": "gsr_fd_loam", "gsr_dnn": "gsr_dnn_loam", "spline": "spline_sr_loam",
          "deepgs": "deepgs_homogeneous", "heterogeneous": "deepgs_heterogeneous"}
@@ -74,7 +74,7 @@ def main():
     args = parser.parse_args()
     args.output = args.output.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
-    code = [fingerprint(p) for p in sorted((ROOT / "src/deepgs").glob("*.py"))]
+    code = [fingerprint(p) for p in sorted((ROOT / "src/soilwadi").glob("*.py"))]
     records = []
     env = dict(os.environ, PYTHONPATH=str(ROOT / "src"), PYTHONDONTWRITEBYTECODE="1",
                OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", OMP_NUM_THREADS="1")
@@ -97,7 +97,7 @@ def main():
                     raise ValueError(f"Incomplete {directory}; preserve it and choose a new suite output directory")
                 config_path = args.output / f"{label}.yaml"
                 config_path.write_text(yaml.safe_dump(raw, sort_keys=False), encoding="utf-8")
-                command = [sys.executable, "-m", "deepgs.cli", str(config_path), "--output", str(directory), "--device", args.device]
+                command = [sys.executable, "-m", "soilwadi.cli", str(config_path), "--output", str(directory), "--device", args.device]
                 start = time.monotonic()
                 save_json(args.output / "status.json", dict(state="running", active=label, completed=records,
                           command=command, timeout_seconds=args.timeout, preset=args.preset))

@@ -75,7 +75,7 @@ class Discovery:
         return self.model.predict(z, t)
 
     def save(self, folder) -> Path:
-        """Write the results to a new folder; reload with deepgs.load_model(folder/inversion/model.pt)."""
+        """Write the results to a new folder; reload with soilwadi.load_model(folder/inversion/model.pt)."""
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=False)
         save_selection(folder, self.selection, self.library)

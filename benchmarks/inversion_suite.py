@@ -14,10 +14,10 @@ import numpy as np
 import torch
 
 from common import ROOT, TRUE_TERMS, environment, fingerprint, relative_l2
-from deepgs.data import Observations, load_profile_txt
-from deepgs.inversion import InversionSettings, run_inversion
-from deepgs.physics import SOILS
-from deepgs.utils import save_json
+from soilwadi.data import Observations, load_profile_txt
+from soilwadi.inversion import InversionSettings, run_inversion
+from soilwadi.physics import SOILS
+from soilwadi.utils import save_json
 
 
 def main():
@@ -39,7 +39,7 @@ def main():
                     seeds=args.seeds, noise=args.noise, device=args.device, environment=environment(),
                     data=fingerprint(ROOT / "intermediate/data/th.txt"), time_stride=5, sensor_depths=clean.depths.tolist(),
                     held_sensor_depths=held.depths.tolist(),
-                    source=[fingerprint(p) for p in sorted((ROOT / "src/deepgs").glob("*.py"))] + [fingerprint(Path(__file__))])
+                    source=[fingerprint(p) for p in sorted((ROOT / "src/soilwadi").glob("*.py"))] + [fingerprint(Path(__file__))])
     path = args.output / "manifest.json"
     if path.exists() and json.loads(path.read_text(encoding="utf-8")) != manifest:
         raise ValueError("Changed provenance; choose a new output directory")

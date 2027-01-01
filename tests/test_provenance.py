@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from deepgs.cli import main
-from deepgs.config import GSRConfig
-from deepgs.provenance import file_record
+from soilwadi.cli import main
+from soilwadi.config import GSRConfig
+from soilwadi.provenance import file_record
 
 
 def test_file_hash_tracks_content(tmp_path):
@@ -29,7 +29,7 @@ def test_cli_records_effective_config_and_run_outcome(tmp_path, monkeypatch, fai
         if fail:
             raise RuntimeError("controlled failure")
 
-    monkeypatch.setitem(__import__("deepgs.cli", fromlist=["RUNNERS"]).RUNNERS, "gsr", runner)
+    monkeypatch.setitem(__import__("soilwadi.cli", fromlist=["RUNNERS"]).RUNNERS, "gsr", runner)
     args = [str(config), "--output", str(tmp_path / "run"), "--device", "cpu"]
     if fail:
         with pytest.raises(RuntimeError, match="controlled failure"):

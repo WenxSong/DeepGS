@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 import yaml
 
-import deepgs
-from deepgs.cli import main
-from deepgs.experiment import load_experiment
+import soilwadi
+from soilwadi.cli import main
+from soilwadi.experiment import load_experiment
 from test_operators import scenario_set
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,7 +37,7 @@ def experiment(folder, operator=None, **extra):
 
 
 def trained(tmp_path, **operator):
-    result = deepgs.run(experiment(tmp_path, operator), device="cpu", output=tmp_path / "run")
+    result = soilwadi.run(experiment(tmp_path, operator), device="cpu", output=tmp_path / "run")
     return result, tmp_path / "run" / "operator" / "model.pt"
 
 
@@ -50,7 +50,7 @@ def test_supplied_equation_trains_saves_and_reloads(tmp_path):
     manifest = json.loads((tmp_path / "run" / "manifest.json").read_text())
     assert manifest["stages"] == dict(selection="not_requested", operator="completed")
     scenarios = scenario_set()
-    direct = deepgs.predict(model, tmp_path / "scenarios.npz", [0.1, 0.3], "test")
+    direct = soilwadi.predict(model, tmp_path / "scenarios.npz", [0.1, 0.3], "test")
     assert direct["scenario_ids"].tolist() == ["s5"] and direct["theta"].shape == (1, scenarios.times.size, 2)
     expected = np.sqrt(np.mean((direct["theta"][0, 1:, 0] - scenarios.theta[5, 1:, 2]) ** 2))
     assert direct["rmse"]["0.1"] == pytest.approx(expected)
@@ -65,7 +65,7 @@ def test_selection_runs_once_on_training_scenarios_and_constrains_the_operator(t
     held_out[4:] = 0.31
     raw = experiment(tmp_path, dict(enabled=False, constraint="selected", terms=None))
     raw["data"]["path"] = str(write_scenarios(tmp_path, theta=held_out))
-    again = deepgs.run(raw, device="cpu", output=tmp_path / "again")
+    again = soilwadi.run(raw, device="cpu", output=tmp_path / "again")
     assert again.selection.library_fingerprint == result.selection.library_fingerprint and again.operator is None
 
 
@@ -75,10 +75,10 @@ def test_unconstrained_operator_needs_no_structure(tmp_path):
 
 
 def test_empty_selection_stops_before_training(tmp_path, monkeypatch):
-    from deepgs.contracts import SelectionResult
-    monkeypatch.setattr("deepgs.scenario_workflow.select",
+    from soilwadi.contracts import SelectionResult
+    monkeypatch.setattr("soilwadi.scenario_workflow.select",
                         lambda library, *_: SelectionResult("empty", (), (), None, ({"terms": ()},), library.fingerprint))
-    monkeypatch.setattr("deepgs.scenario_workflow.train_operator", lambda *a, **k: pytest.fail("trained without a structure"))
+    monkeypatch.setattr("soilwadi.scenario_workflow.train_operator", lambda *a, **k: pytest.fail("trained without a structure"))
     result, _ = trained(tmp_path, constraint="selected", terms=None)
     assert result.operator is None
     assert json.loads((tmp_path / "run" / "summary.json").read_text())["operator"]["status"] == "skipped_no_structure"
@@ -87,7 +87,7 @@ def test_empty_selection_stops_before_training(tmp_path, monkeypatch):
 def test_failed_training_is_recorded(tmp_path, monkeypatch):
     def fail(*args, **kwargs):
         raise RuntimeError("no memory")
-    monkeypatch.setattr("deepgs.scenario_workflow.train_operator", fail)
+    monkeypatch.setattr("soilwadi.scenario_workflow.train_operator", fail)
     with pytest.raises(RuntimeError, match="no memory"):
         trained(tmp_path)
     manifest = json.loads((tmp_path / "run" / "manifest.json").read_text())

@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 import yaml
 
-from deepgs.config import DataConfig, DeepGSConfig, ExtendedDeepGSConfig, FieldConfig, GroupConfig, GSRConfig, InversionSettings, LibraryConfig, SGTRConfig, SplineSRConfig, load_config
-from deepgs.pipelines import polynomial_curve, run_deepgs, run_extended_deepgs, run_gsr, run_spline_sr
+from soilwadi.config import DataConfig, DeepGSConfig, ExtendedDeepGSConfig, FieldConfig, GroupConfig, GSRConfig, InversionSettings, LibraryConfig, SGTRConfig, SplineSRConfig, load_config
+from soilwadi.pipelines import polynomial_curve, run_deepgs, run_extended_deepgs, run_gsr, run_spline_sr
 
 from conftest import ROOT, TH_TXT, TRUE_TERMS
 
@@ -84,9 +84,9 @@ def test_polynomial_curve_tracks_smooth_function():
 
 
 def test_spline_empty_support_is_saved_without_inversion(tmp_path, monkeypatch):
-    from deepgs.sparse import StructureResult
+    from soilwadi.sparse import StructureResult
     empty = StructureResult([], [], np.array([0.2, 0.3]), None, np.zeros((15, 2)))
-    monkeypatch.setattr("deepgs.pipelines.select_spline", lambda *args, **kwargs: empty)
+    monkeypatch.setattr("soilwadi.pipelines.select_spline", lambda *args, **kwargs: empty)
     result = run_spline_sr(spline_config(), tmp_path, "cpu")
     assert result["inversion"] is None
     assert result["status"] == "empty structure selected; inversion skipped"

@@ -5,14 +5,14 @@ import numpy as np
 import pytest
 import torch
 
-from deepgs.coefficients import NetworkCoefficient
-from deepgs.contracts import SelectionResult
-from deepgs.experiment import NetworkConfig
-from deepgs.fixed_inversion import equation_residual
-from deepgs.operator_training import (OperatorSettings, interval_samples, load_operator, predict_scenarios,
+from soilwadi.coefficients import NetworkCoefficient
+from soilwadi.contracts import SelectionResult
+from soilwadi.experiment import NetworkConfig
+from soilwadi.fixed_inversion import equation_residual
+from soilwadi.operator_training import (OperatorSettings, interval_samples, load_operator, predict_scenarios,
                                       save_operator, train_operator)
-from deepgs.operators import MultiInputOperator, rollout
-from deepgs.scenarios import ScenarioSet
+from soilwadi.operators import MultiInputOperator, rollout
+from soilwadi.scenarios import ScenarioSet
 
 DEPTHS = [0.1, 0.3]
 FAST = OperatorSettings(width=16, rank=16, hidden_layers=2, steps=40, check_every=10, data_points=128, collocation_points=64)

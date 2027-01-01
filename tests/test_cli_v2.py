@@ -7,10 +7,10 @@ import numpy as np
 import pytest
 import yaml
 
-from deepgs.capabilities import CAPABILITIES, format_capabilities, validate_combination
-from deepgs.cli import main
-from deepgs.experiment import load_experiment
-from deepgs.template_api import build_template, write_template
+from soilwadi.capabilities import CAPABILITIES, format_capabilities, validate_combination
+from soilwadi.cli import main
+from soilwadi.experiment import load_experiment
+from soilwadi.template_api import build_template, write_template
 
 
 COMBINATIONS = [(item.selector, item.soil, form) for item in CAPABILITIES for form in item.coefficient_forms]
@@ -62,7 +62,7 @@ def test_templates_are_fresh_and_refuse_overwrite(tmp_path):
 
 
 def test_methods_command_never_runs_a_workflow(monkeypatch, capsys):
-    monkeypatch.setattr("deepgs.api.run", lambda *args, **kwargs: pytest.fail("methods ran a workflow"))
+    monkeypatch.setattr("soilwadi.api.run", lambda *args, **kwargs: pytest.fail("methods ran a workflow"))
     main(["methods"])
     output = capsys.readouterr().out
     assert all(selector in output for selector in ("group", "spline", "spatial_group"))
@@ -96,7 +96,7 @@ def test_run_routes_public_api_and_returns_nonzero_on_incomplete(monkeypatch, ca
         calls.append((config, output, device))
         return SimpleNamespace(execution_status=execution, selection=SimpleNamespace(status="selected", terms=("theta_z",)),
                                inversion=SimpleNamespace(status=status), artifacts={"directory": "runs/test"})
-    monkeypatch.setattr("deepgs.api.run", execute)
+    monkeypatch.setattr("soilwadi.api.run", execute)
     arguments = ["run", "config.yaml", "--output", "runs/test", "--device", "cpu"]
     if exit_code is None:
         main(arguments)
@@ -109,7 +109,7 @@ def test_run_routes_public_api_and_returns_nonzero_on_incomplete(monkeypatch, ca
 
 
 def test_unknown_command_uses_cli_error_not_legacy_runner(monkeypatch):
-    monkeypatch.setattr("deepgs.cli.legacy_main", lambda *args: pytest.fail("unknown command entered legacy"))
+    monkeypatch.setattr("soilwadi.cli.legacy_main", lambda *args: pytest.fail("unknown command entered legacy"))
     with pytest.raises(SystemExit) as error:
         main(["rn", "input.yaml"])
     assert error.value.code == 2
@@ -117,7 +117,7 @@ def test_unknown_command_uses_cli_error_not_legacy_runner(monkeypatch):
 
 def test_bare_yaml_remains_explicitly_warned_legacy_route(monkeypatch):
     calls = []
-    monkeypatch.setattr("deepgs.cli.legacy_main", lambda arguments: calls.append(arguments))
+    monkeypatch.setattr("soilwadi.cli.legacy_main", lambda arguments: calls.append(arguments))
     with pytest.warns(FutureWarning, match="legacy workflow"):
         main(["old.yaml", "--device", "cpu"])
     assert calls == [["old.yaml", "--device", "cpu"]]

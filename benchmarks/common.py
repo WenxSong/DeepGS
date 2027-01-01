@@ -11,7 +11,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from deepgs.library import CandidateLibrary
+from soilwadi.library import CandidateLibrary
 
 TRUE_TERMS = ["theta_z", "theta_zz", "theta_z^2"]
 

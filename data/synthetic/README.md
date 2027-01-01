@@ -5,7 +5,7 @@
 `metadata.yaml` records the source, time origin and MIT license.
 
 ```bash
-deepgs validate-data data/synthetic/heat_demo
+soilwadi validate-data data/synthetic/heat_demo
 ```
 
 This is a small tool demonstration, not a Richards-equation recovery benchmark.

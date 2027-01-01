@@ -104,7 +104,7 @@ An example is in `data/synthetic/scenario_demo/`.
 ## Validation and training
 
 ```bash
-deepgs validate-data data/synthetic/heat_demo
+soilwadi validate-data data/synthetic/heat_demo
 ```
 
 Validation checks metadata, file structure, coordinates and value ranges. It does not establish the quality of the observations or the correctness of a recovered equation. The public example is manufactured heat-equation data, not a Richards recovery benchmark.

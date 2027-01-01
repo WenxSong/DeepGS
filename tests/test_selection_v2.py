@@ -4,12 +4,12 @@ from dataclasses import dataclass, field, asdict
 import numpy as np
 import pytest
 
-from deepgs.contracts import LibraryArtifact
-from deepgs.config import SGTRConfig
-from deepgs.grouping import build_system
-from deepgs.library import CandidateLibrary
-from deepgs.selection import select
-from deepgs.sparse import select_sgtr, select_spline
+from soilwadi.contracts import LibraryArtifact
+from soilwadi.config import SGTRConfig
+from soilwadi.grouping import build_system
+from soilwadi.library import CandidateLibrary
+from soilwadi.selection import select
+from soilwadi.sparse import select_sgtr, select_spline
 
 
 @dataclass
@@ -65,7 +65,7 @@ def test_group_adapters_are_numerically_identical(selector, soil):
 
 def test_spline_adapter_preserves_path_coefficients_and_term_order(monkeypatch):
     item, cfg = artifact(), Config(selector="spline")
-    monkeypatch.setattr("deepgs.sparse.knee_complexity", lambda ks, errors: 2)
+    monkeypatch.setattr("soilwadi.sparse.knee_complexity", lambda ks, errors: 2)
     old = select_spline(build_system(item.library, **asdict(cfg.grouping)), n_knots=2, degree=3, lam=.01)
     result = select(item, cfg)
     assert result.terms == tuple(old.names)
@@ -76,15 +76,15 @@ def test_spline_adapter_preserves_path_coefficients_and_term_order(monkeypatch):
 
 
 def test_no_knee_retains_complete_elimination_diagnostics(monkeypatch):
-    monkeypatch.setattr("deepgs.sparse.knee_complexity", lambda ks, errors: None)
+    monkeypatch.setattr("soilwadi.sparse.knee_complexity", lambda ks, errors: None)
     result = select(artifact(), Config(selector="spline"))
     assert result.status == "no_knee" and result.terms == () and result.coarse is None
     assert [step["k"] for step in result.diagnostics] == [0, 1, 2, 3]
 
 
 def test_empty_support_is_a_distinct_selected_model(monkeypatch):
-    from deepgs.sparse import StructureResult
-    monkeypatch.setattr("deepgs.selection.select_sgtr", lambda system, **kwargs: StructureResult(
+    from soilwadi.sparse import StructureResult
+    monkeypatch.setattr("soilwadi.selection.select_sgtr", lambda system, **kwargs: StructureResult(
         [], [], system.theta_centers, system.depth_centers, np.zeros((system.n_features, system.n_groups))))
     result = select(artifact(), Config())
     assert result.status == "empty" and result.terms == () and result.coarse is not None

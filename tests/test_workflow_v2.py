@@ -7,11 +7,11 @@ import pandas as pd
 import pytest
 import yaml
 
-from deepgs import run
-from deepgs.artifacts import load_library
-from deepgs.cli import main
-from deepgs.experiment import load_experiment
-from deepgs.workflow import build_library, load_data
+from soilwadi import run
+from soilwadi.artifacts import load_library
+from soilwadi.cli import main
+from soilwadi.experiment import load_experiment
+from soilwadi.workflow import build_library, load_data
 
 
 def profile(path, time_scale=1, depth_scale=1, theta_scale=1):
@@ -72,7 +72,7 @@ def test_cli_three_selectors_and_verified_cache(tmp_path, selector):
 
 
 def test_selection_called_once_and_cache_tampering_rejected(tmp_path, monkeypatch):
-    import deepgs.workflow as workflow
+    import soilwadi.workflow as workflow
     data = tmp_path / "input.npz"
     profile(data)
     original = workflow.select
@@ -106,7 +106,7 @@ def test_selection_failure_records_status(tmp_path, monkeypatch):
     profile(data)
     def fail(*args):
         raise RuntimeError("controlled selector failure")
-    monkeypatch.setattr("deepgs.workflow.select", fail)
+    monkeypatch.setattr("soilwadi.workflow.select", fail)
     with pytest.raises(RuntimeError, match="controlled"):
         run(configuration(data), output=tmp_path / "run")
     manifest = json.loads((tmp_path / "run/manifest.json").read_text())

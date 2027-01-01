@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from deepgs.networks import HeterogeneousCoefficient
+from soilwadi.networks import HeterogeneousCoefficient
 
 
 def cross_difference(net):

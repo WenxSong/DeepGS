@@ -6,14 +6,14 @@ import numpy as np
 import pytest
 import yaml
 
-from deepgs.cli import main
-from deepgs.contracts import LibraryArtifact
-from deepgs.data import Observations
-from deepgs.datasets import validate_dataset
-from deepgs.experiment import load_experiment
-from deepgs.library import finite_difference_library, pool_libraries
-from deepgs.scenarios import ScenarioSet, coverage, load_scenarios, pool_scenarios
-from deepgs.selection import select
+from soilwadi.cli import main
+from soilwadi.contracts import LibraryArtifact
+from soilwadi.data import Observations
+from soilwadi.datasets import validate_dataset
+from soilwadi.experiment import load_experiment
+from soilwadi.library import finite_difference_library, pool_libraries
+from soilwadi.scenarios import ScenarioSet, coverage, load_scenarios, pool_scenarios
+from soilwadi.selection import select
 
 
 def field(z, t, phase):

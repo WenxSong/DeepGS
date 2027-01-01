@@ -16,17 +16,17 @@ Tests distinguish real inversion from empty/no-knee skips. Short runs check exec
 
 - Software license: author-confirmed MIT, recorded in LICENSE and package metadata.
 - Include templates, format docs, citation information, the independent manufactured-profile script and its bundled data/synthetic/heat_demo dataset in the source distribution.
-- Organize datasets as data/synthetic/<case> or data/real/<case>, and validate them with deepgs validate-data. Keep the six local soil-column observation cases out of public packages until redistribution terms are set.
+- Organize datasets as data/synthetic/<case> or data/real/<case>, and validate them with soilwadi validate-data. Keep the six local soil-column observation cases out of public packages until redistribution terms are set.
 - Keep local research th.txt/parameter arrays out of Git and source/wheel artifacts pending redistribution authorization; retain metadata and hashes.
 - Keep logs, article PDFs, caches, checkpoints and local analyses out of public distribution.
 - Verify templates after wheel installation outside the checkout and source examples without research inputs.
 
 ## Remaining deployment items
 
-- Repository: https://github.com/WenxSong/DeepGS (main), renamed from the existing DNN_GSR repository.
+- Repository: https://github.com/WenxSong/SoilWaDi (main), renamed from DNN_GSR and then DeepGS.
 - Confirm scope and license for each research dataset before public data distribution.
 - Check the CPU CI result on the repository's Actions page.
-- Publish 0.2.0: push the source, create the tag and Release, then upload the same files to PyPI as described in the [update guide](github_update.md). No new DOI deposition is claimed.
+- Publish 0.3.0: rename the repository, push the source, create the tag and Release, then upload the same files to PyPI as described in the [update guide](github_update.md). Afterwards upload `deepgs` 0.2.1, which only forwards to `soilwadi`, and archive the old PyPI project. No new DOI deposition is claimed.
 
 These deployment items do not block a code-only package with documented data formats and an independent demonstration.
 

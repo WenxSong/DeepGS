@@ -2,8 +2,8 @@ import numpy as np
 import pytest
 import torch
 
-from deepgs.data import Observations
-from deepgs.inversion import (InversionSettings, cubic_curves, project_controls, run_inversion, sample_collocation,
+from soilwadi.data import Observations
+from soilwadi.inversion import (InversionSettings, cubic_curves, project_controls, run_inversion, sample_collocation,
                               theta_bounds)
 
 

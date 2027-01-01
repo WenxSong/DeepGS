@@ -3,8 +3,8 @@
 The repository root holds the maintained source of the tool. Raw research data, experiment outputs, build products, old reports and planning records are all kept in `intermediate/`, which Git ignores.
 
 ```text
-DeepGS Toolkit/
-├── src/deepgs/          # Package code and configuration templates installed with the wheel
+SoilWaDi/
+├── src/soilwadi/          # Package code and configuration templates installed with the wheel
 ├── configs/             # Runnable example configurations
 ├── examples/            # Independent demonstration data generators
 ├── data/                # Publishable data specification, synthetic demonstration, real-data template

@@ -12,11 +12,11 @@ import numpy as np
 import torch
 
 from common import ROOT, environment, fingerprint
-from deepgs.data import load_profile_txt
-from deepgs.library import library_at_points
-from deepgs.networks import FieldNetwork, observation_bounds
-from deepgs.pinn import fit_field
-from deepgs.utils import save_json, set_seed
+from soilwadi.data import load_profile_txt
+from soilwadi.library import library_at_points
+from soilwadi.networks import FieldNetwork, observation_bounds
+from soilwadi.pinn import fit_field
+from soilwadi.utils import save_json, set_seed
 
 VARIANTS = {"tanh_norm_lbfgs": ("tanh", 5, True, 50000, 10000),
             "silu_norm_lbfgs": ("silu", 5, True, 50000, 10000),
@@ -45,7 +45,7 @@ def main():
                         steps=steps if args.steps is None else args.steps, lbfgs=lbfgs if args.lbfgs is None else args.lbfgs,
                         seed=args.seed, noise=args.noise, noise_seed=args.noise_seed, device=args.device,
                         inputs=[fingerprint(ROOT / "intermediate/data/th.txt")],
-                        code=[fingerprint(p) for p in sorted((ROOT / "src/deepgs").glob("*.py"))])
+                        code=[fingerprint(p) for p in sorted((ROOT / "src/soilwadi").glob("*.py"))])
         stem = f"lib_{name}_noise{float(args.noise)}"
         path = args.output / (stem + ".npz")
         metadata = args.output / (stem + ".json")

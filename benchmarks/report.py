@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from common import ROOT, fingerprint
-from deepgs.utils import save_json
+from soilwadi.utils import save_json
 
 
 def read(path):

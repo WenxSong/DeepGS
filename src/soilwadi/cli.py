@@ -1,4 +1,4 @@
-"""Configure and run DeepGS structure selection and fixed-structure inversion."""
+"""Configure and run SoilWaDi structure selection and fixed-structure inversion."""
 from __future__ import annotations
 
 import argparse
@@ -50,7 +50,7 @@ def legacy_main(argv=None) -> None:
 
 def _build_parser():
     from .capabilities import BUDGETS, COEFFICIENT_FORMS, SELECTORS, SOIL_TYPES
-    parser = argparse.ArgumentParser(description="DeepGS: structure selection followed by fixed-structure PINN inversion")
+    parser = argparse.ArgumentParser(description="SoilWaDi: structure selection followed by fixed-structure PINN inversion")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("methods", help="list supported selectors and coefficient representations")
     validate = commands.add_parser("validate-data", help="validate a standard dataset folder before training")
@@ -146,7 +146,7 @@ def main(argv=None) -> None:
         legacy_main(argv[1:])
         return
     if argv and not argv[0].startswith("-") and Path(argv[0]).suffix.lower() in (".yaml", ".yml"):
-        warnings.warn("Bare configuration invocation is a legacy workflow. Use 'deepgs legacy CONFIG' or the v2 'deepgs run CONFIG'.", FutureWarning)
+        warnings.warn("Bare configuration invocation is a legacy workflow. Use 'soilwadi legacy CONFIG' or the v2 'soilwadi run CONFIG'.", FutureWarning)
         legacy_main(argv)
         return
     parser = _build_parser()

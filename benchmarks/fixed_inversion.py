@@ -10,11 +10,11 @@ import numpy as np
 from scipy.optimize import lsq_linear
 
 from common import ROOT, TRUE_TERMS, environment, fingerprint, normalized_condition, relative_l2
-from deepgs.data import load_profile_txt
-from deepgs.library import finite_difference_library
-from deepgs.physics import SOILS, load_heterogeneous_soil
-from deepgs.sparse import spline_basis, spline_knots
-from deepgs.utils import save_json
+from soilwadi.data import load_profile_txt
+from soilwadi.library import finite_difference_library
+from soilwadi.physics import SOILS, load_heterogeneous_soil
+from soilwadi.sparse import spline_basis, spline_knots
+from soilwadi.utils import save_json
 
 
 def fit(matrix, response, nonnegative):
@@ -87,7 +87,7 @@ def main():
               inputs=[fingerprint(ROOT / "intermediate/data/th.txt"), *[fingerprint(p) for p in sorted((ROOT / "intermediate/data/loam_all_0.2").glob("*.npy"))]],
               time_stride=5, evaluation="200 equally spaced theta values within each closed interval",
               code=[fingerprint(Path(__file__)), fingerprint(ROOT / "benchmarks/common.py")] +
-                   [fingerprint(p) for p in sorted((ROOT / "src/deepgs").glob("*.py"))]))
+                   [fingerprint(p) for p in sorted((ROOT / "src/soilwadi").glob("*.py"))]))
     print(args.output / "results.json")
 
 

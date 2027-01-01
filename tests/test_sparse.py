@@ -2,10 +2,10 @@
 import numpy as np
 import pytest
 
-from deepgs.grouping import build_system
-from deepgs.library import CandidateLibrary, finite_difference_library
-from deepgs.physics import SOILS
-from deepgs.sparse import aic_score, select_sgtr, select_spline, spline_curve
+from soilwadi.grouping import build_system
+from soilwadi.library import CandidateLibrary, finite_difference_library
+from soilwadi.physics import SOILS
+from soilwadi.sparse import aic_score, select_sgtr, select_spline, spline_curve
 
 from conftest import TRUE_TERMS
 

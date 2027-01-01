@@ -7,7 +7,7 @@ To predict new rainfall for a column observed under many scenarios, see the [ope
 ## 1. Choose the components
 
 ```bash
-deepgs methods
+soilwadi methods
 ```
 
 | Structure selector | Soil | Available inversion representations |
@@ -24,8 +24,8 @@ deepgs methods
 ## 2. Configuration and budgets
 
 ```bash
-deepgs init --selector spline --coefficient-form bspline --budget quickstart --output config.yaml
-deepgs init --selector group --selection-only --output selection.yaml
+soilwadi init --selector spline --coefficient-form bspline --budget quickstart --output config.yaml
+soilwadi init --selector group --selection-only --output selection.yaml
 ```
 
 The selector determines the soil type, and an incompatible explicit `--soil` is an error. Templates ship with the wheel, so `init` also works outside the repository. It neither generates nor downloads data: replace `data.path: YOUR_DATA.npz` with your own path. It refuses to overwrite an existing configuration.
@@ -57,7 +57,7 @@ It generates a standard synthetic dataset (`observations.npz`, `observations.csv
 
 `preprocess.field` and `inversion.field` configure independent networks. The inversion field is initialized independently, because an ensemble candidate library is not an averaged network that can be inherited. The structure-selection entry is called exactly once, and the set and order of terms stay fixed during inversion.
 
-Standard datasets live in `data/synthetic/` and `data/real/` and share one [data format](data_format.md). Run `deepgs validate-data DATASET_DIR` first. Training configurations still point to the observations file inside the folder.
+Standard datasets live in `data/synthetic/` and `data/real/` and share one [data format](data_format.md). Run `soilwadi validate-data DATASET_DIR` first. Training configurations still point to the observations file inside the folder.
 
 ## 3. Data conventions
 
@@ -91,7 +91,7 @@ The standard NPZ contains `times (nt,)`, `depths (nz,)` and `theta (nt,nz)`. Coo
 ## 4. Running and representations
 
 ```bash
-deepgs run config.yaml --device cpu --output intermediate/runs/experiment_01
+soilwadi run config.yaml --device cpu --output intermediate/runs/experiment_01
 ```
 
 The output folder must be empty. Supported devices are `cpu`, `cuda`, `cuda:index`, or `auto` in the configuration.
@@ -139,14 +139,14 @@ Empty structures and missing knees have explicit statuses and skip inversion. A 
 
 ## 6. Python API and model reloading
 
-For arrays already in memory, `deepgs.discover(times, depths, theta)` runs both stages without a configuration file and writes nothing unless you call `result.save(folder)`. Its `settings` argument accepts the same `preprocess`, `library`, `structure` and `inversion` sections as a configuration. See `help(deepgs.discover)`.
+For arrays already in memory, `soilwadi.discover(times, depths, theta)` runs both stages without a configuration file and writes nothing unless you call `result.save(folder)`. Its `settings` argument accepts the same `preprocess`, `library`, `structure` and `inversion` sections as a configuration. See `help(soilwadi.discover)`.
 
-`deepgs.run` uses a configuration and keeps a full record:
+`soilwadi.run` uses a configuration and keeps a full record:
 
 ```python
-import deepgs
+import soilwadi
 
-result = deepgs.run("config.yaml", device="cpu", output="intermediate/runs/python_case")
+result = soilwadi.run("config.yaml", device="cpu", output="intermediate/runs/python_case")
 print(result.selection.terms)
 print(result.inversion.status)
 ```
@@ -155,9 +155,9 @@ Load a model only when the inversion status is `completed`:
 
 ```python
 import numpy as np
-import deepgs
+import soilwadi
 
-model = deepgs.load_model("intermediate/runs/python_case/inversion/model.pt", device="cpu")
+model = soilwadi.load_model("intermediate/runs/python_case/inversion/model.pt", device="cpu")
 low, high = model.coefficients.spec["theta_bounds"]
 theta = np.linspace(low, high, 100)
 values = model.evaluate_coefficients(theta)  # (100,n_terms), ordered as model.terms
@@ -171,11 +171,11 @@ prediction = model.predict(z=[0.05, 0.10, 0.15], t=0.5)
 Lower-level interface:
 
 ```python
-from deepgs.contracts import LibraryArtifact
+from soilwadi.contracts import LibraryArtifact
 
 library = LibraryArtifact.create(candidate_library)  # includes per-row depth/time
-selected = deepgs.select(library, structure_config, soil="homogeneous")
-inverted = deepgs.invert(observations, selected, inversion_config,
+selected = soilwadi.select(library, structure_config, soil="homogeneous")
+inverted = soilwadi.invert(observations, selected, inversion_config,
                         soil="homogeneous", device="cpu")
 ```
 
@@ -184,11 +184,11 @@ inverted = deepgs.invert(observations, selected, inversion_config,
 ## 7. Legacy entry and release status
 
 ```bash
-deepgs legacy configs/gsr_fd_loam.yaml --device cpu --output intermediate/runs/history
+soilwadi legacy configs/gsr_fd_loam.yaml --device cpu --output intermediate/runs/history
 ```
 
-Legacy configurations are read under their original rules, and the original alternating optimization exists only in this entry. Schema-2 runs fix the structure and carry a different workflow label, so their results are not automatically pooled with legacy results. Calling `deepgs` with a bare configuration path prints a compatibility warning. Legacy configurations may need research data that is not distributed.
+Legacy configurations are read under their original rules, and the original alternating optimization exists only in this entry. Schema-2 runs fix the structure and carry a different workflow label, so their results are not automatically pooled with legacy results. Calling `soilwadi` with a bare configuration path prints a compatibility warning. Legacy configurations may need research data that is not distributed.
 
-The code is under the [MIT license](../LICENSE). The publication scope of the local research data has not been confirmed, so it is not in public packages; an independent demo script and format documentation support a first run. Tests that need the research data are explicitly skipped when it is absent. The repository is WenxSong/DeepGS, renamed from the original DNN_GSR repository. No new DOI deposit is claimed.
+The code is under the [MIT license](../LICENSE). The publication scope of the local research data has not been confirmed, so it is not in public packages; an independent demo script and format documentation support a first run. Tests that need the research data are explicitly skipped when it is absent. The repository is WenxSong/SoilWaDi, renamed from the original DNN_GSR repository. No new DOI deposit is claimed.
 
 The short seven-combination check verifies engineering connections and does not replace a complete scientific evaluation. Historical diagnostics are archived locally in `intermediate/history/validation_20261031.md`; for release status, see the [checklist](release_checklist.md).

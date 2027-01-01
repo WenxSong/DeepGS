@@ -59,7 +59,7 @@ zero. If records are excluded, aggregated or imputed before import, document
 that operation and retain the original inputs separately.
 
 ```bash
-deepgs validate-data data/real/your_dataset
+soilwadi validate-data data/real/your_dataset
 ```
 
 Training still uses `data.path` pointing to the observations file, not the

@@ -22,5 +22,5 @@ jobs:
       - name: Check installed template resources outside the checkout
         working-directory: ${{ runner.temp }}
         run: |
-          python -I -m deepgs.cli methods
-          python -I -m deepgs.cli init --selector spline --coefficient-form bspline --output toolkit.yaml
+          python -I -m soilwadi.cli methods
+          python -I -m soilwadi.cli init --selector spline --coefficient-form bspline --output toolkit.yaml

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from deepgs.data import load_profile_txt
+from soilwadi.data import load_profile_txt
 
 ROOT = Path(__file__).resolve().parent.parent
 TH_TXT = ROOT / "intermediate" / "data" / "th.txt"

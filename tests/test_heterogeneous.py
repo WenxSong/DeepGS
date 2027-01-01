@@ -2,13 +2,13 @@
 import numpy as np
 import pytest
 
-from deepgs.config import DataConfig, ExtendedDeepGSConfig, FieldConfig, GroupConfig, LibraryConfig, ReferenceSoilConfig, SGTRConfig, load_config
-from deepgs.data import load_profile_txt
-from deepgs.grouping import build_system
-from deepgs.library import finite_difference_library
-from deepgs.physics import SOILS, HeterogeneousSoil, coefficient_errors, load_heterogeneous_soil
-from deepgs.pipelines import run_extended_deepgs
-from deepgs.sparse import select_sgtr
+from soilwadi.config import DataConfig, ExtendedDeepGSConfig, FieldConfig, GroupConfig, LibraryConfig, ReferenceSoilConfig, SGTRConfig, load_config
+from soilwadi.data import load_profile_txt
+from soilwadi.grouping import build_system
+from soilwadi.library import finite_difference_library
+from soilwadi.physics import SOILS, HeterogeneousSoil, coefficient_errors, load_heterogeneous_soil
+from soilwadi.pipelines import run_extended_deepgs
+from soilwadi.sparse import select_sgtr
 
 from conftest import ROOT
 

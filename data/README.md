@@ -28,7 +28,7 @@ observations. Time is elapsed **days**, depth is **metres positive downward**,
 and water content is a **volume fraction**.
 
 ```bash
-deepgs validate-data data/synthetic/heat_demo
+soilwadi validate-data data/synthetic/heat_demo
 ```
 
 Validation checks the dataset format and metadata. It does not establish the

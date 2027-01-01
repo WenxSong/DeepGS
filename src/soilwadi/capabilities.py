@@ -43,7 +43,7 @@ def validate_combination(selector: str, coefficient_form: str, soil: str | None 
 
 
 def format_capabilities() -> str:
-    lines = ["DeepGS Toolkit: structure selection -> fixed-structure PINN inversion",
+    lines = ["SoilWaDi: structure selection -> fixed-structure PINN inversion",
              "selector       soil           coefficient forms",
              "-------------- -------------- ------------------------------"]
     lines += [f"{item.selector:<14} {item.soil:<14} {', '.join(item.coefficient_forms)}" for item in CAPABILITIES]

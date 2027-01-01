@@ -13,12 +13,12 @@ from pathlib import Path
 import numpy as np
 
 from common import ROOT, TRUE_TERMS, environment, fingerprint, normalized_condition, relative_l2, subset, support_score
-from deepgs.data import load_profile_txt
-from deepgs.grouping import build_system
-from deepgs.library import CandidateLibrary, finite_difference_library, term_names
-from deepgs.physics import SOILS
-from deepgs.sparse import aic_score, select_spline, sgtr_path
-from deepgs.utils import save_json
+from soilwadi.data import load_profile_txt
+from soilwadi.grouping import build_system
+from soilwadi.library import CandidateLibrary, finite_difference_library, term_names
+from soilwadi.physics import SOILS
+from soilwadi.sparse import aic_score, select_spline, sgtr_path
+from soilwadi.utils import save_json
 
 
 def metrics(lib, fd):
@@ -97,7 +97,7 @@ def main():
                     time_stride=args.time_stride, rows=len(rows), sensors=[0.05, 0.10, 0.15, 0.20, 0.25],
                     training_noise=0, training_seed=1, cached_time_alignment="inferred from legacy diag_library.py; depth and row counts checked",
                     sources=[fingerprint(ROOT / "intermediate/data/th.txt"), *map(fingerprint, paths), *map(fingerprint, metadata_paths)],
-                    code=[fingerprint(p) for p in sorted((ROOT / "src/deepgs").glob("*.py"))] +
+                    code=[fingerprint(p) for p in sorted((ROOT / "src/soilwadi").glob("*.py"))] +
                          [fingerprint(Path(__file__)), fingerprint(ROOT / "benchmarks/common.py")],
                     hybrid_warning="Counterfactual diagnostic libraries need not be derivatives of a single field.")
     manifest_path = args.output / "manifest.json"

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import yaml
 
-from deepgs.datasets import validate_dataset, load_standard_csv, load_standard_npz
+from soilwadi.datasets import validate_dataset, load_standard_csv, load_standard_npz
 
 
 def converter():

@@ -1,6 +1,6 @@
 """Validated schema-2 configuration for the two-stage workflow.
 
-Historical pipeline configurations remain in :mod:`deepgs.config`.  This module
+Historical pipeline configurations remain in :mod:`soilwadi.config`.  This module
 does not infer a published method from a combination of settings.
 """
 from __future__ import annotations

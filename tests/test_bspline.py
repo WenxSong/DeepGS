@@ -4,7 +4,7 @@ import pytest
 import torch
 from scipy.interpolate import BSpline
 
-from deepgs.bspline import BSplineCoefficient
+from soilwadi.bspline import BSplineCoefficient
 
 
 @pytest.mark.parametrize("n_internal_knots", [0, 1, 6])

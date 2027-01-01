@@ -11,7 +11,7 @@ from .capabilities import BUDGETS, validate_combination
 
 
 def _resource(name: str) -> dict:
-    content = resources.files("deepgs").joinpath("templates", name).read_text(encoding="utf-8")
+    content = resources.files("soilwadi").joinpath("templates", name).read_text(encoding="utf-8")
     return yaml.safe_load(content)
 
 
@@ -54,7 +54,7 @@ def write_template(output: str | Path, selector: str, coefficient_form: str = "n
     """Write a config exclusively; an existing file is never overwritten."""
     raw = build_template(selector, coefficient_form, soil=soil, budget=budget, selection_only=selection_only)
     path = Path(output)
-    header = ["# DeepGS Toolkit configuration (schema 2).",
+    header = ["# SoilWaDi configuration (schema 2).",
               "# Replace YOUR_DATA.npz with your observations; no data are generated or downloaded.",
               "# NPZ keys: times (nt,), depths (nz,), theta (nt,nz).",
               "# Relative paths are resolved from this configuration's directory."]

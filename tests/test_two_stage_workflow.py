@@ -6,12 +6,12 @@ import numpy as np
 import pytest
 import torch
 
-import deepgs
-from deepgs.artifacts import load_model, save_inversion
-from deepgs.contracts import LibraryArtifact, SelectionResult
-from deepgs.data import Observations
-from deepgs.experiment import load_experiment
-from deepgs.library import CandidateLibrary
+import soilwadi
+from soilwadi.artifacts import load_model, save_inversion
+from soilwadi.contracts import LibraryArtifact, SelectionResult
+from soilwadi.data import Observations
+from soilwadi.experiment import load_experiment
+from soilwadi.library import CandidateLibrary
 
 
 def fixture_data(tmp_path):
@@ -48,20 +48,20 @@ CASES = [(s, f) for s in ("group", "spline") for f in ("network", "polynomial", 
 
 @pytest.mark.parametrize("selector,form", CASES)
 def test_all_seven_paths_invert_save_and_reload(tmp_path, monkeypatch, selector, form):
-    import deepgs.workflow as workflow
+    import soilwadi.workflow as workflow
     path, observations = fixture_data(tmp_path)
     item = fixture_library()
     monkeypatch.setattr(workflow, "build_library", lambda *args: item)
     # A deterministic path position makes this a wiring test, independent of Kneedle tuning.
     if selector == "spline":
-        monkeypatch.setattr("deepgs.sparse.knee_complexity", lambda *args: 3)
+        monkeypatch.setattr("soilwadi.sparse.knee_complexity", lambda *args: 3)
     real_select = workflow.select
     calls = []
     def counted(*args):
         calls.append(1)
         return real_select(*args)
     monkeypatch.setattr(workflow, "select", counted)
-    result = deepgs.run(config(path, selector, form), output=tmp_path / "run")
+    result = soilwadi.run(config(path, selector, form), output=tmp_path / "run")
     assert result.execution_status == result.inversion.status == "completed"
     assert calls == [1] and result.selection.terms == result.inversion.terms
     assert result.selection.terms == ("theta_z", "theta_zz", "theta_z^2")
@@ -85,16 +85,16 @@ def test_all_seven_paths_invert_save_and_reload(tmp_path, monkeypatch, selector,
 @pytest.mark.parametrize("status,expected", [("empty", "skipped_empty"), ("no_knee", "skipped_no_structure")])
 def test_empty_and_no_knee_are_explicit(tmp_path, monkeypatch, status, expected):
     path, _ = fixture_data(tmp_path)
-    monkeypatch.setattr("deepgs.workflow.select", lambda *args: SelectionResult(status, (), (), None, (), "test"))
-    result = deepgs.run(config(path), output=tmp_path / "run")
+    monkeypatch.setattr("soilwadi.workflow.select", lambda *args: SelectionResult(status, (), (), None, (), "test"))
+    result = soilwadi.run(config(path), output=tmp_path / "run")
     assert result.inversion.status == expected
     assert not (tmp_path / "run/inversion/model.pt").exists()
 
 
 def test_missing_prior_is_incomplete_and_keeps_selection(tmp_path, monkeypatch):
     path, _ = fixture_data(tmp_path)
-    monkeypatch.setattr("deepgs.workflow.select", lambda *args: SelectionResult.supplied(["1", "theta_z"]))
-    result = deepgs.run(config(path, form="polynomial"), output=tmp_path / "run")
+    monkeypatch.setattr("soilwadi.workflow.select", lambda *args: SelectionResult.supplied(["1", "theta_z"]))
+    result = soilwadi.run(config(path, form="polynomial"), output=tmp_path / "run")
     assert result.execution_status == "incomplete" and result.inversion.status == "blocked_missing_prior"
     assert (tmp_path / "run/selection/structure.json").exists()
     assert result.selection.terms == ("1", "theta_z")
@@ -102,12 +102,12 @@ def test_missing_prior_is_incomplete_and_keeps_selection(tmp_path, monkeypatch):
 
 def test_inversion_failure_preserves_selection_status(tmp_path, monkeypatch):
     path, _ = fixture_data(tmp_path)
-    monkeypatch.setattr("deepgs.workflow.select", lambda *args: SelectionResult.supplied(["theta_z"]))
+    monkeypatch.setattr("soilwadi.workflow.select", lambda *args: SelectionResult.supplied(["theta_z"]))
     def fail(*args):
         raise RuntimeError("inversion failure")
-    monkeypatch.setattr("deepgs.workflow.invert", fail)
+    monkeypatch.setattr("soilwadi.workflow.invert", fail)
     with pytest.raises(RuntimeError, match="inversion failure"):
-        deepgs.run(config(path), output=tmp_path / "run")
+        soilwadi.run(config(path), output=tmp_path / "run")
     manifest = json.loads((tmp_path / "run/manifest.json").read_text())
     summary = json.loads((tmp_path / "run/summary.json").read_text())
     assert manifest["stages"] == dict(selection="selected", inversion="failed")
@@ -119,9 +119,9 @@ def test_supplied_support_is_not_marked_as_discovery(tmp_path):
     _, observations = fixture_data(tmp_path)
     effective = load_experiment(config(tmp_path / "unused.npz"))
     selection = SelectionResult.supplied(["1"])
-    result = deepgs.invert(observations, selection, effective.inversion)
+    result = soilwadi.invert(observations, selection, effective.inversion)
     save_inversion(tmp_path, result, observations, selection)
-    loaded = deepgs.load_model(tmp_path / "inversion/model.pt")
+    loaded = soilwadi.load_model(tmp_path / "inversion/model.pt")
     assert loaded.structure_source == "supplied"
     with pytest.raises(ValueError, match="domain"):
         loaded.evaluate_coefficients([4.])
@@ -135,11 +135,11 @@ def test_loaded_float32_predictions_are_valid_coefficient_queries(tmp_path, form
     raw["inversion"]["domain"] = dict(theta_bounds=[.1, .4])
     effective = load_experiment(raw)
     selection = SelectionResult.supplied(["theta_zz"])
-    result = deepgs.invert(observations, selection, effective.inversion)
+    result = soilwadi.invert(observations, selection, effective.inversion)
     with torch.no_grad():
         result.field.output.weight.zero_()
         result.field.output.bias.fill_(100)
     save_inversion(tmp_path, result, observations, selection)
-    loaded = deepgs.load_model(tmp_path / "inversion/model.pt")
+    loaded = soilwadi.load_model(tmp_path / "inversion/model.pt")
     theta = loaded.predict([.1], [.5])
     assert np.isfinite(loaded.evaluate_coefficients(theta)).all()

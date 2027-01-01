@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from deepgs.physics import SOILS
+from soilwadi.physics import SOILS
 
 THETA = np.linspace(0.12, 0.40, 15)
 

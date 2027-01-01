@@ -2,6 +2,8 @@
 
 Initial validation: 2026-10-31. Data interface update: 2026-11-01. This record verifies the tool's implementation, interfaces and packaging. Validation of full paper accuracy is in separate historical diagnostics, and the two sets of results are not mixed.
 
+The package was called `deepgs` (DeepGS Toolkit) up to version 0.2.0. Records up to that version keep the old name.
+
 ## Scope
 
 P2–P5 are the internal development phases.
@@ -80,3 +82,16 @@ Remote CI results are on the repository's Actions page.
 | Front-page example and command line from an empty folder | Passed |
 
 Linux and macOS are covered only by the repository's CI, which runs on Linux. Prediction accuracy of the operator is reported separately in the [operator guide](operator_guide.md#test-results).
+
+## Version 0.3.0: renamed from `deepgs` to `soilwadi` (2027-01-01)
+
+Only the name of the tool changed. Method names, including DeepGS, and legacy `pipeline` names are kept.
+
+| Check | Result |
+|---|---|
+| Local full regression | 352 passed |
+| Wheel installed in a new virtual environment (Windows, CPU) | 327 passed, 25 skipped because the local research data are absent |
+| Same small cases run with `deepgs` 0.2.0 and `soilwadi` 0.3.0: homogeneous and heterogeneous inversion, rainfall operator | Selected terms and all compared numbers identical |
+| Models saved by `deepgs` 0.2.0 loaded with `soilwadi` 0.3.0 | Same predictions |
+| `deepgs` 0.2.1, which forwards to `soilwadi`: imports, submodules and commands after an upgrade from 0.2.0 | Work, with a reminder to switch |
+| Front-page example and command line from an empty folder | Passed |

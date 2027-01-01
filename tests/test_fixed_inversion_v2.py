@@ -5,16 +5,16 @@ import numpy as np
 import pytest
 import torch
 
-from deepgs.coefficients import build_coefficient_model, coefficient_from_spec
-from deepgs.config import FieldConfig
-from deepgs.contracts import SelectionResult
-from deepgs.data import Observations
-from deepgs.experiment import (BSplineConfig, InversionConfig, NetworkConfig,
+from soilwadi.coefficients import build_coefficient_model, coefficient_from_spec
+from soilwadi.config import FieldConfig
+from soilwadi.contracts import SelectionResult
+from soilwadi.data import Observations
+from soilwadi.experiment import (BSplineConfig, InversionConfig, NetworkConfig,
     PolynomialConfig, TrainingConfig, CollocationConfig)
-from deepgs.fixed_inversion import invert
-from deepgs.inversion import InversionSettings, run_inversion, sample_collocation
-from deepgs.networks import FieldNetwork, observation_bounds
-from deepgs.pinn import train_pinn
+from soilwadi.fixed_inversion import invert
+from soilwadi.inversion import InversionSettings, run_inversion, sample_collocation
+from soilwadi.networks import FieldNetwork, observation_bounds
+from soilwadi.pinn import train_pinn
 
 
 def observations():

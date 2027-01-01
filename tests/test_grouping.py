@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 
-from deepgs.grouping import build_system, merge_tails, theta_windows
-from deepgs.library import CandidateLibrary
+from soilwadi.grouping import build_system, merge_tails, theta_windows
+from soilwadi.library import CandidateLibrary
 
 
 def make_library(n=3000, seed=0, depth=None):

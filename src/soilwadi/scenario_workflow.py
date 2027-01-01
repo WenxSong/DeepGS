@@ -99,7 +99,7 @@ def run_scenarios(source, config, device, folder: Path) -> RunResult:
                        equation=None if selection is None else _equation_text(selection),
                        operator=dict(status=manifest["stages"]["operator"]) if operator is None else operator.summary(),
                        scenarios={split: scenarios.ids(split) for split in ("train", "validation", "test")},
-                       test_scenarios="not used; score them once with 'deepgs predict'")
+                       test_scenarios="not used; score them once with 'soilwadi predict'")
         save_json(folder / "summary.json", finite_json(summary))
         manifest["status"] = "completed"
         return RunResult("completed", selection, InversionResult(), dict(directory=str(folder)), operator)

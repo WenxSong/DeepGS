@@ -2,9 +2,9 @@
 import pytest
 import torch
 
-from deepgs.coefficients import build_coefficient_model
-from deepgs.experiment import InversionConfig, PolynomialConfig
-from deepgs.networks import FieldNetwork
+from soilwadi.coefficients import build_coefficient_model
+from soilwadi.experiment import InversionConfig, PolynomialConfig
+from soilwadi.networks import FieldNetwork
 
 
 @pytest.mark.parametrize("bounds", [(.26833593849423576, .4913317399105574), (.1, .4)])
