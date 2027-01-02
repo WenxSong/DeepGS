@@ -1,6 +1,6 @@
 # Standard data format
 
-Every dataset, simulated or observed, is a folder with two files: the observations and a short description.
+Every dataset, simulated or measured, is a folder with two files: the observations and their metadata.
 
 ```text
 <dataset>/
@@ -8,9 +8,9 @@ Every dataset, simulated or observed, is a folder with two files: the observatio
 └── observations.npz          # or observations.csv
 ```
 
-![Each row of the table is one time and each column is one depth](images/data_layout.png)
+![Layout of the observations: rows are times and columns are depths](images/data_layout.png)
 
-*Depth is positive downward. Each sensor depth is one column of `theta`, and each observation time is one row.*
+*Depth is positive downward. Each column of `theta` corresponds to one sensor depth and each row to one observation time.*
 
 ## Observations file
 
@@ -20,20 +20,20 @@ Every dataset, simulated or observed, is a folder with two files: the observatio
 |---|---|---|
 | `times` | `(nt,)` | Elapsed days since `time_origin`; finite, nonnegative, strictly increasing |
 | `depths` | `(nz,)` | m, positive downward; finite, nonnegative, strictly increasing |
-| `theta` | `(nt,nz)` | Volumetric water content; finite and in [0,1] |
+| `theta` | `(nt,nz)` | Volumetric water content (m³ m⁻³); finite and in [0,1] |
 
-The grid must be complete and rectangular, with at least two times and two depths. NaN, Inf, duplicate coordinates and missing cells are rejected. Times and depths may be unevenly spaced if a network computes the derivatives; finite differences need at least five equally spaced depths.
+The observations must form a complete rectangular grid with at least two times and two depths. NaN, Inf, duplicate coordinates and missing values are rejected. Unevenly spaced times and depths are permitted if the derivatives are computed by a neural network; finite differences require at least five equally spaced depths.
 
 ```python
 import numpy as np
 
-# times, depths and theta are already in the units and shapes above
+# times, depths and theta have the units and shapes given above
 np.savez("observations.npz", times=times, depths=depths, theta=theta)
 ```
 
 ### CSV
 
-CSV uses a wide table with explicit time: the first column is `time`, and the remaining column names are depths ending in `m`. This example only illustrates the format:
+A CSV file is a wide table with explicit time. The first column is `time`, and the names of the other columns are depths with the suffix `m`, for example:
 
 ```csv
 time,0.05m,0.10m
@@ -41,7 +41,7 @@ time,0.05m,0.10m
 0.5,0.22,0.23
 ```
 
-`time` is a numeric count of elapsed days, not a date string. Depth columns must increase numerically, with no duplicates or gaps. Time is never inferred from row numbers.
+`time` is the elapsed time in days, given as a number and not as a date. The depth columns must be in increasing order without duplicates or missing values. Time is never inferred from row numbers.
 
 ## Metadata
 
@@ -64,20 +64,20 @@ license: MIT
 |---|---|
 | `schema_version` | Always 1 (a training configuration has its own version number, 2) |
 | `name` | Dataset name |
-| `kind` | `synthetic` or `real`. It only says where the data came from and does not influence the method, the soil type or the equation |
+| `kind` | `synthetic` or `real`. It records the origin of the data and has no influence on the method, the soil type or the equation |
 | `observations` | Path of the observations file relative to this folder, NPZ or CSV |
 | `units` | Always `day`, `m`, `fraction` |
 | `depth_positive` | Always `down` |
-| `time_origin` | Start of elapsed time; state explicitly when the actual start and timezone are unknown, and do not invent a date |
-| `source` | Generation method or observation source, with citation or record |
+| `time_origin` | Reference time from which elapsed time is counted, with time zone. If it is unknown, state this explicitly |
+| `source` | Simulation method or origin of the measurements, with citation or record number |
 | `license` | License or permission; `not_specified` when undecided |
-| `details` | Optional mapping for instruments, generation settings, seeds and preprocessing records |
+| `details` | Optional information on instruments, calibration, simulation settings, random seeds and preprocessing |
 
-If a folder holds the same data as NPZ and CSV, the metadata names the one to use. A template for real observations is in [metadata.example.yaml](../data/real/metadata.example.yaml).
+If a folder contains the same data as NPZ and CSV, the metadata specify which file is used. A template for real observations is in [metadata.example.yaml](../data/real/metadata.example.yaml).
 
-**Real data.** Convert absolute datetimes to elapsed days first, keeping the actual `time_origin` and timezone. Record any aggregation of duplicate records, removal of missing values and manual imputation explicitly; the tool does not fill with zeros or interpolate on its own. Instruments, calibration and processing steps can go in `details`, with the original inputs kept separately.
+**Measured data.** Convert dates to elapsed days and record the actual `time_origin` with its time zone. Document any aggregation of duplicate records, removal of missing values and imputation in `details`, together with instruments and calibration, and keep the original files separately. SoilWaDi neither interpolates nor imputes missing values.
 
-**Synthetic data.** `details` may name a file with the known solution for later evaluation. Known equations or coefficients in the metadata are never used during selection or inversion.
+**Synthetic data.** `details` may name a file with the reference solution for later evaluation. Reference equations or coefficients in the metadata are never used during structure selection or coefficient inversion.
 
 ## Rainfall scenarios of one column
 
@@ -89,17 +89,17 @@ To train an [operator](operator_guide.md), store several scenarios of the same c
 | `split` | `(ns,)` | `train`, `validation` or `test` for each whole scenario |
 | `times`, `depths` | `(nt,)`, `(nz,)` | As above, shared by all scenarios |
 | `theta` | `(ns,nt,nz)` | Volumetric water content in [0,1] |
-| `forcing_edges` | `(ni+1,)` | Start and end of each forcing interval in days; equal lengths, each edge at an observation time |
-| `precipitation`, `evaporation` | `(ns,ni)` | Constant rate in each interval, m/day; `evaporation` may be the potential or the actual rate |
+| `forcing_edges` | `(ni+1,)` | Boundaries of the forcing intervals in days; intervals of equal length, each boundary at an observation time |
+| `precipitation`, `evaporation` | `(ns,ni)` | Rate in each interval, constant within the interval, in m d⁻¹; `evaporation` is either the potential or the actual rate |
 
-The metadata of such a dataset also needs a `column` section:
+The metadata of such a dataset also require a `column` section:
 
 ```yaml
 observations: scenarios.npz
 column:
   lower_boundary: free_drainage
   vegetation: none
-  evaporation_depth: 0.03        # m; evaporation is taken from the soil above this depth
+  evaporation_depth: 0.03        # m; lower limit of the evaporation layer
   evaporation_kind: potential    # or actual
 ```
 
@@ -111,9 +111,9 @@ An example is in `data/synthetic/scenario_demo/`.
 soilwadi validate-data data/synthetic/heat_demo
 ```
 
-Validation checks the metadata, file structure, coordinates and value ranges. It does not judge the quality of the observations.
+Validation checks the metadata, file structure, coordinates and value ranges. It does not assess the quality of the observations.
 
-Training still points to a specific file, for example from a configuration in `configs/`:
+A training configuration refers to the observations file itself, for example in `configs/`:
 
 ```yaml
 data:
@@ -125,4 +125,4 @@ data:
     water_content: fraction
 ```
 
-For CSV, point to the `.csv` file and set `format: csv`. Files that do not follow this format, for example in other units, can also be read; see the [user guide](two_stage_guide.md#3-prepare-the-data).
+For CSV, specify the `.csv` file and set `format: csv`. Files that do not follow this format, for example with other units, can also be read; see the [user guide](two_stage_guide.md#3-prepare-the-data).

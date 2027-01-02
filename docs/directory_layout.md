@@ -1,19 +1,19 @@
-# Folders
+# Directory layout
 
 ```text
 SoilWaDi/
 ├── src/soilwadi/        # Package code and configuration templates
 ├── configs/             # Example configurations
-├── examples/            # Generators of the demonstration data, soil-column converter
+├── examples/            # Generators of the demonstration datasets, converter for soil-column records
 ├── data/
 │   ├── synthetic/       # Demonstration datasets
-│   └── real/            # Observations: instructions and template; local cases are ignored by Git
+│   └── real/            # Measured datasets: instructions and template; local cases are excluded from Git
 ├── benchmarks/          # Diagnostic and evaluation scripts
 ├── tests/
-├── docs/                # Documents; figures in docs/images/
-└── intermediate/        # Everything local; never in Git or in the packages
+├── docs/                # Documentation; figures in docs/images/
+└── intermediate/        # Local files; excluded from Git and from the packages
     ├── data/            # Research simulations
-    ├── data_imports/    # Original files of imported observations
+    ├── data_imports/    # Original files of imported measurements
     ├── runs/            # Run outputs
     ├── releases/        # Built packages; the newest in current/
     ├── doc_figures/     # Scripts that draw the figures in docs/images/
@@ -22,8 +22,8 @@ SoilWaDi/
     └── history/         # Earlier reports
 ```
 
-**Outputs.** Runs are written to `intermediate/runs/<configuration name>/` unless `--output` says otherwise.
+**Outputs.** Results are written to `intermediate/runs/<configuration name>/` unless another folder is specified with `--output`.
 
-**Packages.** Build them with `python -m build --outdir intermediate/releases/current`. The source package contains the code, tests, documents, example configurations and the two demonstration datasets.
+**Packages.** `python -m build --outdir intermediate/releases/current` builds the wheel and the source distribution. The source distribution contains the code, tests, documentation, example configurations and the two demonstration datasets.
 
-**Research data.** Some configurations and tests need [data that are not distributed](data_provenance.md). Without them, these tests are skipped and the others still run.
+**Research data.** Some configurations and tests require [data that are not distributed](data_provenance.md). Tests that depend on these data are skipped when the data are absent.

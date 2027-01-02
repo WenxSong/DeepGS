@@ -1,6 +1,6 @@
 # Updating GitHub and PyPI
 
-The project folder is the Git repository of https://github.com/WenxSong/SoilWaDi, branch `main`. Edit, commit and push from this one folder. Local materials stay in the same folder and are excluded by `.gitignore`.
+The project folder is the Git repository of https://github.com/WenxSong/SoilWaDi, branch `main`. All changes are edited, committed and pushed from this folder. Local materials remain in the same folder and are excluded by `.gitignore`.
 
 ## 1. Publish a change
 
@@ -45,7 +45,7 @@ Go through the [release checklist](release_checklist.md) first. Then:
    python -m build --outdir intermediate/releases/current
    ```
 
-3. On GitHub, create a [Release](https://github.com/WenxSong/SoilWaDi/releases) with a new version tag and attach the wheel and source package from that folder.
+3. On GitHub, create a [Release](https://github.com/WenxSong/SoilWaDi/releases) with a new version tag and attach the wheel and the source distribution from that folder.
 4. Upload the same two files to PyPI, so that `pip install soilwadi` works:
 
    ```bash
@@ -57,8 +57,8 @@ Go through the [release checklist](release_checklist.md) first. Then:
 
 A version number can be used only once on PyPI: an uploaded file cannot be replaced, even after deletion. To rehearse, upload to the separate test site with `--repository testpypi`; it needs its own account and token.
 
-## Good to know
+## Repository names
 
-Do not create a new repository called `DNN_GSR` or `DeepGS` under the same account. It would break the links in published papers; see the [project history](history.md#names).
+Do not create a new repository called `DNN_GSR` or `DeepGS` under the same account. It would disable the redirection of links in published papers; see the [project history](history.md#names).
 
 Official documentation: [adding a local repository](https://docs.github.com/en/desktop/adding-and-cloning-repositories/adding-a-repository-from-your-local-computer-to-github-desktop), [pushing changes](https://docs.github.com/en/desktop/making-changes-in-a-branch/pushing-changes-to-github-from-github-desktop), [managing releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository).

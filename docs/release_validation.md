@@ -1,44 +1,44 @@
-# What has been verified
+# Verification and validation
 
-This page separates two questions: does the software do what it says, and are its results scientifically accurate? The first is covered by tests. The second is only partly answered.
+This document distinguishes software verification, which shows that the code performs the intended computations, from scientific validation, which assesses the accuracy of the identified equations and predictions. Automated tests cover the verification. The validation is still incomplete.
 
-## Software
+## Software verification
 
 Version 0.3.0:
 
 | Check | Result |
 |---|---|
-| Full test suite on the author's computer, with research data | 352 passed |
-| Test suite with the installed package in a new environment (Windows, CPU) | 327 passed, 25 skipped because they need research data |
+| Complete test suite on the author's computer, with research data | 352 passed |
+| Test suite with the installed package in a new environment (Windows, CPU) | 327 passed, 25 skipped because they require research data |
 | Front-page example and command line from an empty folder | Passed |
 | Linux, CPU | Tested automatically on the [Actions page](https://github.com/WenxSong/SoilWaDi/actions) |
 
 macOS has not been tested. Results for earlier versions are in the [project history](history.md#checks-by-version).
 
-| Part | What the tests cover |
+| Component | Scope of the tests |
 |---|---|
-| Combinations | All seven combinations of selector and coefficient representation select a structure, run the inversion, and save and reload the model |
-| Derivatives and soil functions | K, D and their derivatives agree with numerical differentiation |
-| B-splines | Values and derivatives agree with SciPy; known curves are recovered |
-| Inversion | Constant and fourth-order terms, missing signs, and a failed inversion that keeps the selected structure |
-| No result | Empty structures and curves without a knee are reported, not hidden |
-| Numerical precision | Coefficients can be evaluated at every predicted water content, also at the edge of the range |
-| Input and output | Units, coordinates, wrong settings, relative paths, protection of existing results |
+| Workflow | All seven combinations of selector and coefficient representation complete structure selection, coefficient inversion, saving and reloading of the model |
+| Soil hydraulic functions | The derivatives of hydraulic conductivity K and soil water diffusivity D agree with numerical differentiation |
+| B-splines | Values and derivatives agree with SciPy; reference functions are recovered |
+| Coefficient inversion | Constant term and fourth-order derivatives, missing sign constraints, and retention of the selected structure after a failed inversion |
+| Unsuccessful selection | Empty structures and error–complexity curves without a knee point are reported |
+| Numerical precision | The coefficient functions can be evaluated at every predicted water content, including the limits of the domain |
+| Input and output | Units, coordinates, invalid settings, relative paths, protection of existing results |
 
-These tests use small cases and short training. They show that the parts work together, not that a full training is accurate.
+These tests use small cases and short training. They verify the implementation and do not quantify the accuracy of a fully trained model.
 
-## Scientific results
+## Scientific validation
 
-- **New rainfall.** The operator was tested on two simulated columns with 60 new scenarios, under rules fixed beforehand. See the [results](operator_guide.md#test-results).
-- **Known equation.** On finite-difference libraries of a loam simulation, all three selectors find θ_z, θ_zz and θ_z².
-- **Published accuracy.** The papers report their own results with their own code. SoilWaDi does not claim to reproduce all of them; the original code is listed in the [project history](history.md#from-the-original-code-to-this-package).
+- **Prediction under new rainfall.** The neural operator was evaluated on two simulated columns with 60 new scenarios, according to criteria fixed in advance. See the [results](operator_guide.md#test-results).
+- **Recovery of a reference equation.** For candidate libraries computed by finite differences from a loam simulation, all three selectors identify θ_z, θ_zz and θ_z², the terms of the Richards equation.
+- **Published accuracy.** The accuracies reported in the four papers were obtained with the original code. They have not all been reproduced with SoilWaDi; the original code is listed in the [project history](history.md#from-the-original-code-to-this-package).
 
 ## Not yet tested
 
-- Selection and inversion with full training over many independent seeds and noise levels.
-- `additive` against `fusion` for heterogeneous soil, with the same data and training.
-- `network`, `polynomial` and `bspline` against each other on independent cases.
-- Prediction at held-out depths or under new rainfall for observed, not simulated, columns.
-- The heterogeneous reference below 0.25 m, where one conductivity value is [probably missing](data_provenance.md#known-issues-in-the-heterogeneous-case).
+- Structure selection and coefficient inversion with full training over many random seeds and noise levels.
+- Comparison of the `additive` and `fusion` architectures for heterogeneous soil with identical data and training.
+- Comparison of the `network`, `polynomial` and `bspline` representations on cases that were not used for development.
+- Prediction at depths without sensors and under new rainfall for measured soil columns.
+- The heterogeneous reference case below 0.25 m, where one value of the saturated hydraulic conductivity is [probably missing](data_provenance.md#known-issues-in-the-heterogeneous-case).
 
-Not available: two-dimensional splines for θ and z, smoothness or monotonicity constraints on B-splines, the constraint f₃ = df₂/dθ, and starting the inversion from a trained field.
+The following features are not implemented: bivariate splines of θ and z, smoothness or monotonicity constraints on B-splines, the constraint f₃ = df₂/dθ, and initialization of the inversion from a previously trained field network.
