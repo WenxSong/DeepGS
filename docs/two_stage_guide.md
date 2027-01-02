@@ -1,8 +1,12 @@
-# Two-stage workflow guide
+# User guide
 
-The main workflow is *build a candidate library → select a structure → invert coefficients with a fixed-structure PINN*. This guide describes the implemented interface. For the origin of each method, see the [algorithm overview](algorithm_overview.md); for local archive locations, see the [directory layout](directory_layout.md).
+SoilWaDi finds an equation for soil water flow in two stages. This guide covers the configuration, the command line, the outputs and the Python functions. Related documents: [data format](data_format.md), [how the methods work](algorithm_overview.md), and the [operator guide](operator_guide.md) for predicting new rainfall.
 
-To predict new rainfall for a column observed under many scenarios, see the [operator guide](operator_guide.md).
+![The two stages: selecting the terms, then determining their coefficients](images/two_stages.png)
+
+*Stage 1 chooses a few terms from a library of candidates. Stage 2 keeps those terms and trains two networks together, one for the water content and one for the coefficients.*
+
+The terms and their order never change during stage 2. Each stage has its own field network, because the library in stage 1 may be averaged over several networks.
 
 ## 1. Choose the components
 
@@ -10,138 +14,133 @@ To predict new rainfall for a column observed under many scenarios, see the [ope
 soilwadi methods
 ```
 
-| Structure selector | Soil | Available inversion representations |
+| Structure selector | Soil | Coefficient representations |
 |---|---|---|
 | `group` | homogeneous | `network`, `polynomial`, `bspline` |
 | `spline` | homogeneous | `network`, `polynomial`, `bspline` |
 | `spatial_group` | heterogeneous | `network` |
 
-- The `spline` selector uses B-splines to select a structure, while `bspline` is a representation for the inversion stage. The two stages are configured independently and share neither knots nor training controls.
-- The original Spline-SR inversion uses a sign-constrained, nonnegative cubic polynomial. B-spline inversion is a new, experimental option.
-- Heterogeneous networks default to `architecture: additive`, which represents a(θ)+b(z). `architecture: fusion` uses nonlinear fusion to allow interaction, and its performance needs independent evaluation.
-- This first release has no two-dimensional splines or spatial polynomials.
+**Selector** (stage 1)
 
-## 2. Configuration and budgets
+- `group` sorts the samples into narrow ranges of water content and estimates separate coefficients in each.
+- `spline` describes each coefficient by one smooth curve over all water contents.
+- `spatial_group` groups by depth first, then by water content.
+
+**Coefficient representation** (stage 2)
+
+| Representation | How it is trained | Settings |
+|---|---|---|
+| `network` | Adam updates the field and the coefficients together | `hidden_sizes` |
+| `polynomial` | Nonnegative cubic polynomial, solved by bounded least squares at every step; Adam updates the field | `degree=3`, `signs` |
+| `bspline` (experimental) | Adam updates the field and the spline together | `degree=3`, number of internal knots |
+
+- `polynomial` needs the sign of every selected term. The template contains the signs expected from the Richards equation: `theta_z=-1`, `theta_zz=1`, `theta_z^2=1`. They do not influence which terms are selected. If a selected term has no sign, the inversion stops with `blocked_missing_prior`, the run is marked `incomplete` and the selected structure is kept.
+- For heterogeneous soil, `architecture: additive` (the default) represents a(θ)+b(z), and `architecture: fusion` allows θ and z to interact. The accuracy of `fusion` has not been evaluated.
+- The `spline` selector and the `bspline` representation are independent and share no settings.
+- Smoothness, monotonicity and the relation f₃ = df₂/dθ are not imposed.
+
+## 2. Write a configuration
 
 ```bash
 soilwadi init --selector spline --coefficient-form bspline --budget quickstart --output config.yaml
 soilwadi init --selector group --selection-only --output selection.yaml
 ```
 
-The selector determines the soil type, and an incompatible explicit `--soil` is an error. Templates ship with the wheel, so `init` also works outside the repository. It neither generates nor downloads data: replace `data.path: YOUR_DATA.npz` with your own path. It refuses to overwrite an existing configuration.
+Then replace `data.path: YOUR_DATA.npz` with your own file. `init` works in any folder, never overwrites a configuration and does not create data. The selector sets the soil type.
 
-| Budget | Settings | Purpose |
+| Budget | Steps before selection / during inversion | Use |
 |---|---|---|
-| `quickstart` | 20 pre-selection field-fit steps, 20 inversion steps, small networks, few collocation points | Checks that the workflow runs |
-| `full` | 20,000 / 20,000 steps | A starting budget |
+| `quickstart` | 20 / 20, small networks | Check that everything runs |
+| `full` | 20,000 / 20,000 | Starting point for real work; check convergence yourself |
 
-Neither budget is a convergence guarantee or an independently validated optimal setting.
-
-The source tree and source distribution include an independent demonstration:
-
-```bash
-python examples/make_demo.py --dataset-dir intermediate/synthetic_demo
-```
-
-It generates a standard synthetic dataset (`observations.npz`, `observations.csv`, `metadata.yaml`) satisfying θ_t = 0.002 θ_zz, in day/m/fraction units. `configs/demo.yaml` reads the bundled `data/synthetic/heat_demo/observations.npz` by default, so regenerating it is unnecessary. The demonstration does not depend on local research data and is not a Richards-equation recovery benchmark. Wheel users supply their own data or take the demo script from the source distribution.
-
-| Configuration section | Purpose |
+| Section | Contents |
 |---|---|
-| `problem` | Whether the soil is homogeneous |
-| `data` | Format, units, observation depths, noise |
-| `preprocess` | FD or DNN differentiation, pre-selection field network and seeds |
-| `library` | Candidate order and sampling grid |
-| `structure` | Selector, grouping, scoring parameters |
-| `inversion` | Whether to invert, representation, inversion field, domain and optimization budget |
-| `runtime` | Device, whether to save the candidate library |
+| `problem` | Homogeneous or heterogeneous soil |
+| `data` | File, format, units, observation depths, added noise |
+| `preprocess` | Differentiation by finite differences (`fd`) or networks (`dnn`), with network settings and seeds |
+| `library` | Candidate terms and sampling grid |
+| `structure` | Selector, grouping and scoring |
+| `inversion` | Coefficient representation, field network, θ range and training budget |
+| `runtime` | Device; whether to save the candidate library |
 
-`preprocess.field` and `inversion.field` configure independent networks. The inversion field is initialized independently, because an ensemble candidate library is not an averaged network that can be inherited. The structure-selection entry is called exactly once, and the set and order of terms stay fixed during inversion.
+To try a complete configuration, run `configs/demo.yaml` from the repository. It reads `data/synthetic/heat_demo/`, a manufactured profile that satisfies θ_t = 0.002 θ_zz. It checks the workflow and is not a test on the Richards equation.
 
-Standard datasets live in `data/synthetic/` and `data/real/` and share one [data format](data_format.md). Run `soilwadi validate-data DATASET_DIR` first. Training configurations still point to the observations file inside the folder.
+## 3. Prepare the data
 
-## 3. Data conventions
+The standard file is an NPZ with `times (nt,)`, `depths (nz,)` and `theta (nt,nz)`; see the [data format](data_format.md). Check a dataset folder with `soilwadi validate-data FOLDER`, then point `data.path` to the observations file inside it.
 
-The standard NPZ contains `times (nt,)`, `depths (nz,)` and `theta (nt,nz)`. Coordinates must be finite and strictly increasing, with at least two times and two depths. θ must be a complete rectangular array with no NaN, Inf or missing values, and must lie in [0,1] after unit conversion.
-
-| Format | Reading rule |
+| `data.format` | How it is read |
 |---|---|
-| `npz` | `times`, `depths`, `theta`, keeping explicit coordinates |
-| `txt` | First column is time; the rest are equally spaced nodes from 0 to `data.depth_max` |
-| `csv` | The standard form has a `time` column of explicit days and depth columns such as `0.05m`, `0.15m`; older CSVs without `time` are still adapted through `depths` / `minutes_per_row` |
+| `npz` | `times`, `depths`, `theta` |
+| `csv` | A `time` column in days and one column per depth, such as `0.05m`. Without a `time` column, set `data.depths` and `data.minutes_per_row` |
+| `txt` | First column is time; the others are equally spaced depths from 0 to `data.depth_max` |
+
+**Requirements**
+
+- At least two times and two depths, both strictly increasing, with depth positive downward.
+- A complete table: no missing values, and θ within [0,1] after unit conversion.
+- Finite differences also need at least five equally spaced depths. Missing depths are not interpolated.
 
 **Units**
 
-- CSV sensors are never guessed from "the first few columns". A CSV's unit configuration must be day/m; implicit minute intervals are converted to days.
-- TXT and NPZ support day/hour/minute/second and m/cm/mm. θ supports fraction/percent.
-- Input is converted to day/m/fraction first; depths are then selected, data resampled and synthetic noise added.
-- `data.depths` and `data.depth_max` use the input depth unit. `library.depth_min` and `library.depth_max` use the internal unit, metres.
+- NPZ and TXT accept day, hour, minute or second, and m, cm or mm. CSV always uses days and metres. Water content can be a fraction or a percentage.
+- Everything is converted to days, metres and fractions first. Depth selection, resampling and added noise come after that.
+- `data.depths` and `data.depth_max` use the unit of the input file. `library.depth_min` and `library.depth_max` are in metres.
 
-**Differentiation**
+**Paths.** Relative data paths start from the folder of the configuration file, or from the working directory if the configuration is a Python dictionary. Output paths start from the working directory.
 
-- Only `down` is supported as the positive depth direction.
-- FD needs at least five equally spaced observed depths, and missing difference nodes are not filled by interpolation.
-- DNN multi-seed candidate libraries may be averaged only when their coordinates, row order and term order agree.
-
-**Paths and device**
-
-- Relative data paths in YAML resolve against the configuration's folder; those in dictionary configurations resolve against the working directory at call time.
-- Output paths resolve against the working directory at call time.
-- `--device` overrides the configured device, and the effective value is written to the manifest.
-
-## 4. Running and representations
+## 4. Run
 
 ```bash
 soilwadi run config.yaml --device cpu --output intermediate/runs/experiment_01
 ```
 
-The output folder must be empty. Supported devices are `cpu`, `cuda`, `cuda:index`, or `auto` in the configuration.
+The output folder must be empty. The device can be `cpu`, `cuda`, `cuda:0` and so on, or `auto` in the configuration; `--device` takes priority.
 
-| Representation | Training | Configuration |
-|---|---|---|
-| `network` | Adam jointly updates the field and coefficient networks | `hidden_sizes`; heterogeneous soil uses two branches and additive/fusion |
-| `polynomial` | Bounded least squares solves nonnegative controls at each step; Adam updates the field | `degree=3`, explicit `signs` |
-| `bspline` | Adam jointly updates the field and spline controls | `degree=3`, number of internal knots |
+**Range of water content.** Coefficients are defined on the observed range of θ plus a small margin, or on a range you set that contains all observations. Asking for a coefficient outside this range raises an error.
 
-The polynomial template's `theta_z=-1`, `theta_zz=1`, `theta_z^2=1` are explicit Richards sign priors. They take no part in structure selection and do not add terms. If a selected term has no specified sign, inversion reports `blocked_missing_prior`, the run is `incomplete` and the command exits non-zero; the structure result is kept.
+**Comparing representations.** With the same field settings and seed, all representations start from the same field network and use the same collocation points. Equal numbers of steps do not mean equal cost, because `polynomial` also solves a least-squares problem at every step.
 
-B-spline knots are fixed and controls are trainable; the coarse selection-stage curve is not copied as the final curve. This first release does not automatically add smoothness penalties, monotonicity constraints or f3=df2/dθ.
-
-The θ domain is derived from the observed range plus a margin, or specified explicitly as a range containing all observations. It is fixed before training, field outputs are constrained to it, and querying coefficients outside it raises an error. With the same field configuration and inversion seed, all backends share field initialization and collocation points; coefficient initialization uses an independent random state.
-
-## 5. Outputs and status
+## 5. Outputs
 
 ```text
 run/
 ├── config.yaml
 ├── manifest.json
-├── summary.json
+├── summary.json                     # start here
 ├── selection/
 │   ├── structure.json
 │   ├── coarse_coefficients.npz
-│   └── library.npz                 # when save_library=true
-└── inversion/                      # when inversion completes
+│   └── library.npz                  # only with save_library: true
+└── inversion/                       # only if the inversion finished
     ├── coefficients.npz
     ├── fields.npz
     ├── history.json
     └── model.pt
 ```
 
-| Output | Contents |
+| File | Contents |
 |---|---|
-| `manifest.json` | Configuration, units, seeds, data and source hashes, stage timings and status |
-| `summary.json` | Ordered terms, the symbolic equation and each stage's status; scientific error metrics are `unavailable` without a reference |
-| `coarse_coefficients.npz` | First-stage coarse estimates; coefficient rows match term names, and `active` stores original candidate indices |
-| `coefficients.npz` (homogeneous) | `theta_grid` and `curves` with shape `(n_terms,n_theta)` |
-| `coefficients.npz` (heterogeneous) | θ/z paired points and `(n_terms,n_points)` coefficients; `coordinate_kind=trajectory_pairs` means values along the reconstructed trajectory, not a complete rectangular surface |
-| `fields.npz` | `theta` / `observed_theta` of shape `(nt,nz)`, with `times` and `depths` |
+| `summary.json` | Selected terms, equation and the status of each stage. Error measures are `unavailable` unless you give a reference |
+| `manifest.json` | Configuration, units, seeds, file hashes, timings and status |
+| `coarse_coefficients.npz` | First estimates from stage 1, one row per term |
+| `coefficients.npz`, homogeneous | `theta_grid` and `curves` with shape `(n_terms,n_theta)` |
+| `coefficients.npz`, heterogeneous | Coefficients at pairs of θ and z along the reconstructed field, `(n_terms,n_points)`; not a complete θ–z surface |
+| `fields.npz` | `theta` and `observed_theta` with shape `(nt,nz)`, `times`, `depths` |
 
-Empty structures and missing knees have explicit statuses and skip inversion. A completed execution does not mean that inversion succeeded or that the equation is correct. If training fails, the first-stage outputs are kept, and non-finite diagnostic values are written as JSON `null`.
+**Read the status first.** A finished run does not mean that the inversion succeeded or that the equation is correct. If no structure is found, the inversion is skipped and the status says why. If training fails, the results of stage 1 are kept.
 
-## 6. Python API and model reloading
+## 6. Python
 
-For arrays already in memory, `soilwadi.discover(times, depths, theta)` runs both stages without a configuration file and writes nothing unless you call `result.save(folder)`. Its `settings` argument accepts the same `preprocess`, `library`, `structure` and `inversion` sections as a configuration. See `help(soilwadi.discover)`.
+For arrays in memory, `discover` runs both stages without a configuration file and writes nothing until you call `result.save(folder)`:
 
-`soilwadi.run` uses a configuration and keeps a full record:
+```python
+result = soilwadi.discover(times, depths, theta)
+```
+
+Its `settings` argument accepts the sections `preprocess`, `library`, `structure` and `inversion` from Section 2. All options are listed by `help(soilwadi.discover)`.
+
+With a configuration file, use `run`:
 
 ```python
 import soilwadi
@@ -151,7 +150,7 @@ print(result.selection.terms)
 print(result.inversion.status)
 ```
 
-Load a model only when the inversion status is `completed`:
+If the inversion status is `completed`, load the model again at any time:
 
 ```python
 import numpy as np
@@ -164,11 +163,11 @@ values = model.evaluate_coefficients(theta)  # (100,n_terms), ordered as model.t
 prediction = model.predict(z=[0.05, 0.10, 0.15], t=0.5)
 ```
 
-- **Heterogeneous models** also take depth, for example `model.evaluate_coefficients(theta, z=0.15)`. θ and z broadcast, and evaluation returns `(n_points,n_terms)` for the flattened list of points. θ is converted to the saved float32/float64 precision before the domain check; NaN, Inf and out-of-domain values raise errors.
-- **`predict(z,t)`** broadcasts, and its output shape equals the broadcast coordinate shape. Coordinates must be finite. It does not clip queries outside the observed time and depth ranges; these are extrapolations, and the current checks make no claim about their accuracy.
-- **Loading** rebuilds the model, units and term order. Optimizer-level checkpoint resume is not provided.
+- Heterogeneous models also take depth: `model.evaluate_coefficients(theta, z=0.15)` returns one row per pair of θ and z.
+- `predict(z,t)` accepts single values or arrays and returns their common shape. Outside the observed depths and times it extrapolates without a warning.
+- Training cannot be resumed from a saved model.
 
-Lower-level interface:
+**Running one stage at a time.** `select` needs a candidate library and `invert` needs observations in days, metres and fractions:
 
 ```python
 from soilwadi.contracts import LibraryArtifact
@@ -176,19 +175,11 @@ from soilwadi.contracts import LibraryArtifact
 library = LibraryArtifact.create(candidate_library)  # includes per-row depth/time
 selected = soilwadi.select(library, structure_config, soil="homogeneous")
 inverted = soilwadi.invert(observations, selected, inversion_config,
-                        soil="homogeneous", device="cpu")
+                           soil="homogeneous", device="cpu")
 ```
 
-`invert` also accepts an explicit term list such as `["theta_z", "theta_zz", "theta_z^2"]`. This is marked as a supplied structure and must not be counted as automatic discovery. `Observations` passed directly must already use day/m/fraction.
+You can also give `invert` your own terms, such as `["theta_z", "theta_zz", "theta_z^2"]`. The result is then marked as supplied, because the terms were not discovered from the data.
 
-## 7. Legacy entry and release status
+---
 
-```bash
-soilwadi legacy configs/gsr_fd_loam.yaml --device cpu --output intermediate/runs/history
-```
-
-Legacy configurations are read under their original rules, and the original alternating optimization exists only in this entry. Schema-2 runs fix the structure and carry a different workflow label, so their results are not automatically pooled with legacy results. Calling `soilwadi` with a bare configuration path prints a compatibility warning. Legacy configurations may need research data that is not distributed.
-
-The code is under the [MIT license](../LICENSE). The publication scope of the local research data has not been confirmed, so it is not in public packages; an independent demo script and format documentation support a first run. Tests that need the research data are explicitly skipped when it is absent. The repository is WenxSong/SoilWaDi, renamed from the original DNN_GSR repository. No new DOI deposit is claimed.
-
-The short seven-combination check verifies engineering connections and does not replace a complete scientific evaluation. Historical diagnostics are archived locally in `intermediate/history/validation_20261031.md`; for release status, see the [checklist](release_checklist.md).
+The sequences of steps used in the four papers, including the alternating training of DeepGS, run with a separate command described in the [project history](history.md#running-the-published-pipelines).

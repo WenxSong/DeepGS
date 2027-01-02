@@ -1,66 +1,36 @@
 # Real observations
 
-Six user-provided soil-column cases have been standardized locally. Each has
-251 time samples at 1-minute spacing and five sensor depths: 0.05, 0.25, 0.45,
-0.65 and 0.85 m. The user confirmed the sampling interval on 2026-11-01.
-The absolute clock origin was not supplied; time starts at the first record.
+## Add your own observations
 
-| Local case | Material | Process |
-|---|---|---|
-| loamy_sand_drying | Loamy sand | Drying |
-| loamy_sand_wetting | Loamy sand | Wetting |
-| loamy_sand_wetting_and_drying | Loamy sand | Wetting and drying |
-| sand_drying | Sand | Drying |
-| sand_wetting | Sand | Wetting |
-| sand_wetting_and_drying | Sand | Wetting and drying |
+1. Create a folder with your observations file, `observations.npz` or `observations.csv`, in the [common format](../../docs/data_format.md).
+2. Copy [metadata.example.yaml](metadata.example.yaml) into it as `metadata.yaml` and replace every placeholder, including the license.
+3. Check the folder:
 
-Original CSV bytes are retained in `intermediate/data_imports/soil_column_20261101/`.
-Conversion only adds explicit elapsed-day time, converts headers to coordinates,
-and stores all water-content values unchanged. No sensor column was dropped,
-including 0.85 m. The original-file SHA256 and conversion are recorded in each
-metadata file.
+   ```bash
+   soilwadi validate-data data/real/your_dataset
+   ```
 
-Redistribution terms for these measurements have not been specified. Their
-metadata uses `license: not_specified`; local observation files stay ignored by
-Git and are not included in the prepared publication folder or installation
-packages. The public files here are instructions and a
-[metadata example](metadata.example.yaml). Format validation does not grant a
-data license.
+- Convert dates to elapsed days, and record the actual start and timezone in the metadata.
+- Deal with duplicate times, missing values and incomplete sensors before importing. The tool neither interpolates nor fills with zeros. Record what you excluded, averaged or filled in `details`, and keep the original files.
+- Git ignores all datasets in this folder, so nothing is published by accident.
 
-Reproduce the conversion for a source CSV with a confirmed interval:
+A sensor table without a time column can be converted if you know its sampling interval:
 
 ```bash
 python examples/convert_soil_column.py RAW.csv --output-dir data/real/your_dataset --minutes-per-row 1
 ```
 
-A short local configuration is provided as `configs/real_column.yaml`.
+## Soil-column records on the author's computer
 
-For an authorized dataset, create one directory containing:
+Six records are available locally. They are not distributed because their license has not been set.
 
-```text
-your_dataset/
-├── metadata.yaml
-└── observations.npz          # or observations.csv
-```
+| Case | Material | Process |
+|---|---|---|
+| `loamy_sand_drying` | Loamy sand | Drying |
+| `loamy_sand_wetting` | Loamy sand | Wetting |
+| `loamy_sand_wetting_and_drying` | Loamy sand | Wetting and drying |
+| `sand_drying` | Sand | Drying |
+| `sand_wetting` | Sand | Wetting |
+| `sand_wetting_and_drying` | Sand | Wetting and drying |
 
-Copy `metadata.example.yaml` into that directory as `metadata.yaml`, replace
-every placeholder with actual information, and record the applicable license or
-permission. Local real-data files are excluded from version control until their
-redistribution scope is confirmed.
-
-Use the [common NPZ/CSV format](../../docs/data_format.md): elapsed days, metres
-positive downward and volumetric fractions. Convert absolute datetimes to
-elapsed days and record the actual origin and timezone in metadata. Record
-instrument/source information and preprocessing in `details`.
-
-Handle duplicate times, missing values and incomplete sensor grids explicitly.
-The tool does not silently interpolate missing records or replace them with
-zero. If records are excluded, aggregated or imputed before import, document
-that operation and retain the original inputs separately.
-
-```bash
-soilwadi validate-data data/real/your_dataset
-```
-
-Training still uses `data.path` pointing to the observations file, not the
-directory. The `real` category does not determine whether soil is homogeneous.
+Each record has 251 rows, one per minute, and five sensors at 0.05, 0.25, 0.45, 0.65 and 0.85 m. Time starts at the first row, because the clock time is unknown. The water contents are unchanged from the original files, whose hashes are in the metadata. `configs/real_column.yaml` runs one of them as a short check, not as an accuracy test.

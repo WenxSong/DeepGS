@@ -2,9 +2,17 @@
 
 SoilWaDi (Soil Water Discovery) finds soil water flow equations in water-content observations and uses them for prediction. It brings four published methods, DNN-GSR, DeepGS, Extended-DeepGS and Spline-SR, together in one PyTorch package.
 
-Up to version 0.2.0 the package was called DeepGS Toolkit (`deepgs`). DeepGS now refers only to the published method; see [moving from `deepgs`](https://github.com/WenxSong/SoilWaDi#moving-from-deepgs).
+![From water-content observations to an equation and to predictions](https://raw.githubusercontent.com/WenxSong/SoilWaDi/main/docs/images/workflow.png)
 
-**Water-content observations → sparse structure selection → fixed-structure PINN coefficient inversion.**
+*Example on a simulated loam column. Left: water content at three sensor depths. Middle: the terms SoilWaDi selected, with its first estimates of their coefficients (dots) and the known soil properties (lines). Right: predicted water content at all depths, for rainfall that was not used in training.*
+
+SoilWaDi works in two steps, and optionally a third:
+
+1. **Select the structure.** Sparse regression decides which terms belong in the equation.
+2. **Determine the coefficients.** With the terms fixed, a physics-informed neural network (PINN) learns each coefficient as a continuous function of water content.
+3. **Predict new rainfall.** With many rainfall scenarios of one column, an operator constrained by the selected equation predicts water content under new rainfall. It serves that column only and has so far been tested on simulated data; see the [operator guide](https://github.com/WenxSong/SoilWaDi/blob/main/docs/operator_guide.md).
+
+Available combinations for the first two steps:
 
 | Structure selector | Soil | Coefficient representations |
 |---|---|---|
@@ -12,9 +20,7 @@ Up to version 0.2.0 the package was called DeepGS Toolkit (`deepgs`). DeepGS now
 | `spline` | Homogeneous | `network`, `polynomial`, `bspline` |
 | `spatial_group` | Heterogeneous | `network` |
 
-With many rainfall scenarios of one column, SoilWaDi can also train an operator that predicts water content under new rainfall, constrained by the selected equation. This covers new rainfall on the same column, not other sites, and has so far been tested on simulated data only. See [predicting new rainfall](https://github.com/WenxSong/SoilWaDi/blob/main/docs/operator_guide.md).
-
-The selected terms stay fixed during inversion. Polynomial inversion requires explicit coefficient signs, and B-spline inversion is an experimental option.
+`polynomial` needs the sign of each coefficient, and `bspline` is experimental.
 
 ## Install
 
@@ -23,10 +29,6 @@ pip install soilwadi
 ```
 
 Python 3.10 or newer is required. PyTorch is installed automatically; for GPU training, first install the build for your system from [pytorch.org](https://pytorch.org/get-started/locally/).
-
-### Moving from `deepgs`
-
-Replace `deepgs` with `soilwadi` in the install command, in imports and on the command line. Functions, configuration files and saved models are unchanged. In particular, `pipeline: deepgs` in a legacy configuration names the published method and stays as it is.
 
 ## Quick start
 
@@ -115,29 +117,26 @@ soilwadi run configs/my_case.yaml --device cpu
 | `examples/` | Demonstration data generator and soil-column converter |
 | `benchmarks/` | [Diagnostic and evaluation scripts](https://github.com/WenxSong/SoilWaDi/blob/main/benchmarks/README.md) |
 | `tests/` | Test suite (`pip install -e ".[dev]"`, then `pytest`) |
-| `docs/` | Guides and records listed below |
+| `docs/` | Documents listed below |
 
 ## Documentation
 
-| Topic | Document |
+| To learn about | Read |
 |---|---|
-| Configuration, outputs and Python API | [User guide](https://github.com/WenxSong/SoilWaDi/blob/main/docs/two_stage_guide.md) |
-| Predicting new rainfall with an operator | [Operator guide](https://github.com/WenxSong/SoilWaDi/blob/main/docs/operator_guide.md) |
-| Synthetic and real dataset format | [Data format](https://github.com/WenxSong/SoilWaDi/blob/main/docs/data_format.md) |
-| Methods and publication references | [Algorithm overview](https://github.com/WenxSong/SoilWaDi/blob/main/docs/algorithm_overview.md) |
-| What has and has not been verified | [Release validation](https://github.com/WenxSong/SoilWaDi/blob/main/docs/release_validation.md) |
-| Source and licensing of research data | [Data provenance](https://github.com/WenxSong/SoilWaDi/blob/main/docs/data_provenance.md) |
-| Folders and the local archive | [Directory layout](https://github.com/WenxSong/SoilWaDi/blob/main/docs/directory_layout.md) |
-| Release status and remaining work | [Release checklist](https://github.com/WenxSong/SoilWaDi/blob/main/docs/release_checklist.md) |
-| Publishing to GitHub | [GitHub update](https://github.com/WenxSong/SoilWaDi/blob/main/docs/github_update.md) |
+| Configuration, outputs and Python functions | [User guide](https://github.com/WenxSong/SoilWaDi/blob/main/docs/two_stage_guide.md) |
+| Predicting new rainfall | [Operator guide](https://github.com/WenxSong/SoilWaDi/blob/main/docs/operator_guide.md) |
+| Preparing your dataset | [Data format](https://github.com/WenxSong/SoilWaDi/blob/main/docs/data_format.md) |
+| How the four methods work | [Algorithm overview](https://github.com/WenxSong/SoilWaDi/blob/main/docs/algorithm_overview.md) |
+| What has and has not been tested | [Verification](https://github.com/WenxSong/SoilWaDi/blob/main/docs/release_validation.md) |
+| Former names, moving from `deepgs`, original code | [Project history](https://github.com/WenxSong/SoilWaDi/blob/main/docs/history.md) |
 
-The original DNN-GSR code is preserved in [the previous repository revision](https://github.com/WenxSong/SoilWaDi/tree/32058cc16ae3493598d7a775f75d8b390eda4c01). New combinations of methods do not imply reproduction of all published accuracy results.
+For maintainers: [folders](https://github.com/WenxSong/SoilWaDi/blob/main/docs/directory_layout.md), [research data](https://github.com/WenxSong/SoilWaDi/blob/main/docs/data_provenance.md), [release checklist](https://github.com/WenxSong/SoilWaDi/blob/main/docs/release_checklist.md) and [publishing](https://github.com/WenxSong/SoilWaDi/blob/main/docs/github_update.md).
 
 ## License and citation
 
-Code is licensed under [MIT](https://github.com/WenxSong/SoilWaDi/blob/main/LICENSE). The independent synthetic demonstration and real-data templates are included. Original research data and intermediate files stay local, and six standardized soil-column cases are also kept out of public packages while their redistribution terms remain unset.
+Code is licensed under [MIT](https://github.com/WenxSong/SoilWaDi/blob/main/LICENSE). The demonstration datasets are included; the research data are [not distributed](https://github.com/WenxSong/SoilWaDi/blob/main/docs/data_provenance.md).
 
-Please cite the publications corresponding to the components you use; see the [algorithm overview](https://github.com/WenxSong/SoilWaDi/blob/main/docs/algorithm_overview.md) and [CITATION.cff](https://github.com/WenxSong/SoilWaDi/blob/main/CITATION.cff).
+Please cite the papers behind the components you use, listed below; see also the [algorithm overview](https://github.com/WenxSong/SoilWaDi/blob/main/docs/algorithm_overview.md) and [CITATION.cff](https://github.com/WenxSong/SoilWaDi/blob/main/CITATION.cff).
 
 ## References
 

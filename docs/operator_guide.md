@@ -2,13 +2,15 @@
 
 Use this workflow when one soil column was observed under many rainfall scenarios and you want to predict water content under new rainfall, including at depths without sensors.
 
-**Rainfall scenarios → one shared equation structure → operator constrained by that equation → continuous prediction.**
+![The operator advances the water-content profile by one rainfall interval and is applied repeatedly](images/operator.png)
 
-- The equation structure is selected once from all training scenarios together, then stays fixed.
-- The operator learns how the water-content profile changes over one forcing interval, for example one day. Longer predictions repeat that step.
-- The selected equation also constrains the depths without observations.
+*A four-day prediction for rainfall not used in training, on a simulated column. The operator starts from three sensor readings (large dots) and is applied once per day with that day's rainfall and evaporation. Lines: prediction. Small dots: simulation.*
 
-For one observed profile, use the [two-stage workflow](two_stage_guide.md) instead.
+- **One equation.** The terms are selected once from all training scenarios together, then stay fixed.
+- **One step, repeated.** The operator learns how the water-content profile changes over one interval, for example one day. Longer predictions repeat that step.
+- **Depths without sensors.** There, the selected equation takes the place of observations.
+
+If you have only one observed period, use the [two-stage workflow](two_stage_guide.md) instead.
 
 ## Quick start
 

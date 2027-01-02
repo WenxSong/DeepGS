@@ -1,204 +1,178 @@
-# Discovering soil water flow equations from data: methods and integration
+# How the methods work
 
-This document describes the four published methods behind SoilWaDi and how their code was integrated. All four are successive iterations of one approach, variants of SINDy that recover the structure and coefficients of a governing equation from observed water content. The description is based on the four papers and their code.
+SoilWaDi builds on four published methods that find the equation of soil water flow from observed water content. All four extend sparse regression of differential equations (SINDy) to soil, where the coefficients change with water content. This document explains the shared idea, then each method, then the package that combines them. To run the tool, see the [user guide](two_stage_guide.md).
 
-> **Current architecture (2026-10-31).** The software's main workflow is *structure selection → fixed-structure PINN inversion*; it no longer alternates between selecting a structure and training. This document also covers the original methods and the historical implementation.
->
-> - Current interface: [two-stage guide](two_stage_guide.md)
-> - Checks performed: [release validation](release_validation.md)
-> - Directory rules: [directory layout](directory_layout.md)
-> - Local archives: design and migration records in `intermediate/planning/`, historical diagnostics in `intermediate/history/`
+## 1. The problem
 
-This document distinguishes the original methods, the integrated implementation and unverified extensions.
-
-## 1. The four generations at a glance
-
-| Generation | Method | Paper | Problem addressed | Legacy `pipeline` name |
-|---|---|---|---|---|
-| 1 | Group sparse regression (DNN-GSR) | Song et al., 2022, WRR, [10.1029/2022WR031926](https://doi.org/10.1029/2022WR031926) | Coefficients vary with θ, which ordinary SINDy cannot handle | `gsr` |
-| 2 | DeepGS | Song et al., 2023, WRR, [10.1029/2022WR034122](https://doi.org/10.1029/2022WR034122) | Derivatives are unreliable when observations are sparse and noisy | `deepgs` |
-| 3 | Extended-DeepGS | Song et al., 2025, WRR, [10.1029/2024WR037786](https://doi.org/10.1029/2024WR037786) | In heterogeneous soil, coefficients also vary with depth | `extended_deepgs` |
-| 4 | Spline-SR | Song et al., 2026, WRR, e2026WR045026 | Grouped coefficients are discrete and sensitive to noise; moves toward real soil-column observations | `spline_sr` |
-
-Published code and data: [WRR1](https://doi.org/10.5281/zenodo.6326578), [WRR2](https://doi.org/10.5281/zenodo.7322163), [WRR3](https://doi.org/10.5281/zenodo.14551650), [WRR4 code](https://doi.org/10.5281/zenodo.22866803), [soil-column observations (Wang, 2025)](https://doi.org/10.5281/zenodo.17452389).
-
-## 2. The shared physical target
-
-With depth $z$ positive downward, the Richards equation for homogeneous soil can be written in terms of θ alone:
+With depth $z$ positive downward, the Richards equation for homogeneous soil can be written in terms of water content θ alone:
 
 $$\theta_t = \partial_z\big(D(\theta)\,\theta_z\big) - \partial_z K(\theta)$$
 
-Expanded, it gives exactly three candidate-library terms, whose coefficients are the soil hydraulic properties:
+Expanded, it contains exactly three terms, whose coefficients are soil hydraulic properties:
 
 $$\theta_t = f_1(\theta)\,\theta_z + f_2(\theta)\,\theta_{zz} + f_3(\theta)\,\theta_z^2,\qquad f_1=-\frac{dK}{d\theta},\quad f_2=D,\quad f_3=\frac{dD}{d\theta}$$
 
-This is the core difficulty for every method: **the coefficients are not constants but functions of the state variable θ.** The four generations differ mainly in how they represent these functions and how they obtain reliable derivatives.
+This is the core difficulty: **the coefficients are not constants but functions of θ.** A method must find out which terms belong in the equation and, at the same time, how their coefficients change with water content.
 
-For smooth heterogeneous soil, the expansion gains a candidate term 1 with no θ derivative. Its coefficient is not a constant, and all coefficients also depend on depth (WRR3 Eqs. 4–8). Discontinuous layer interfaces need additional treatment.
+In heterogeneous soil the coefficients also depend on depth, and a term without any derivative of θ appears:
 
 $$\theta_t = f_0(\theta,z) + f_1(\theta,z)\,\theta_z + f_2(\theta,z)\,\theta_{zz} + f_3(\theta,z)\,\theta_z^2$$
 
-Here $f_2=K\,\partial_\theta\psi$ and $f_3=K\,\partial^2_\theta\psi+\partial_\theta K\,\partial_\theta\psi$ contain only local properties, while $f_0$ and $f_1$ contain $dP/dz$, the spatial gradient of the parameters.
+Here $f_2=K\,\partial_\theta\psi$ and $f_3=K\,\partial^2_\theta\psi+\partial_\theta K\,\partial_\theta\psi$ contain only local properties, while $f_0$ and $f_1$ also contain the change of the soil parameters with depth (Song et al., 2025, Eqs. 4–8). This form holds for soil that changes smoothly; abrupt layer interfaces need additional treatment.
 
-## 3. A unified framework
-
-All four methods decompose into the same five steps and differ only in the implementation chosen for each step.
+## 2. Five shared steps
 
 ```mermaid
 flowchart LR
     A[Water-content observations] --> B[Field reconstruction and differentiation]
     B --> C[Candidate library]
-    C --> D[Coefficient representation and grouping]
-    D --> E[Sparse structure selection]
+    C --> D[Coefficient representation]
+    D --> E[Structure selection]
     E --> F[Coefficient inversion]
-    F -. DeepGS alternating iterations .-> B
 ```
 
-| Step | Generation 1 | DeepGS | Extended-DeepGS | Spline-SR |
+The methods follow the same steps and differ mainly in how they represent the coefficients:
+
+![How each method represents a coefficient that depends on water content](images/coefficient_forms.png)
+
+*Each panel describes the same known diffusivity D(θ) of a loam (grey) in the form used by one method. For Extended-DeepGS, the saturated conductivity decreases with depth. The panels show the representations, not results from observations.*
+
+| Method | Paper | Problem addressed |
+|---|---|---|
+| DNN-GSR | [Song et al., 2022](https://doi.org/10.1029/2022WR031926) | Coefficients change with θ |
+| DeepGS | [Song et al., 2023](https://doi.org/10.1029/2022WR034122) | Sparse, noisy observations give unreliable derivatives |
+| Extended-DeepGS | [Song et al., 2025](https://doi.org/10.1029/2024WR037786) | In heterogeneous soil, coefficients also change with depth |
+| Spline-SR | [Song et al., 2026](https://doi.org/10.1029/2026WR045026) | Grouped coefficients are discrete and sensitive to noise |
+
+| Step | DNN-GSR | DeepGS | Extended-DeepGS | Spline-SR |
 |---|---|---|---|---|
-| Field reconstruction | Finite differences, or DNN fit (tanh) | Main network (tanh) | Main network (sin) | DNN (SiLU) |
-| Physics constrains reconstruction | No | **Yes**, alternating | Yes, after the structure is fixed | Inversion stage only |
+| Field reconstruction | Finite differences or a network | Network | Network | Network |
+| Equation constrains the field | No | **Yes**, alternating with selection | Yes, after selection | During inversion only |
 | Candidate library | 1 + 9 terms, up to order 3 | Same | Same | **1 + 14 terms, up to order 4** |
-| Coefficient representation | Piecewise constant, grouped by θ | Groups + branch network $f_i(\theta)$ | Groups by (z, θ) + two-branch network $f_i(\theta,z)$ | **Cubic B-spline** $f_j(\theta)$ |
-| Sparse solver | SGTR threshold sweep | SGTR, mask updated during training | SGTR | **Backward elimination by spline-block norm** |
-| Model selection | AIC-style loss / Pareto | AIC-style loss | AIC-style loss | **Knee of the error–complexity curve** |
-| Coefficient result | Grouped scatter + degree-10 polynomial | Branch network | Branch network | Original method: **nonnegative cubic polynomial**; the integrated version also offers a network form |
+| Coefficient during selection | One value per θ group | One value per θ group | One value per (z, θ) group | **Cubic B-spline of θ** |
+| Structure selection | Threshold on the group norm | Same | Same | **Removes the weakest term one by one** |
+| Choice of model | AIC-type score or Pareto front | AIC-type score | AIC-type score | **Knee of the error–complexity curve** |
+| Final coefficient | Points and a fitted polynomial | Network $f_i(\theta)$ | Network $f_i(\theta,z)$ | **Nonnegative cubic polynomial** |
 
-## 4. The algorithms
+## 3. The methods
 
-### 4.1 Generation 1: group sparse regression (SGTR)
+### 3.1 DNN-GSR: group sparse regression
 
-Core assumption: samples with similar water content have approximately the same equation coefficients. Grouping "by time or space" is therefore replaced by grouping "by θ", which is the starting point of the whole line of work.
+Samples with similar water content have approximately the same coefficients. Samples are therefore grouped by θ rather than by time or space, which is the starting point of all four methods.
 
-1. Differentiate. Use finite differences for noiseless data and DNN + automatic differentiation for noisy data. The original `sources_SGTR/auto_diff.py` averages candidate libraries over 5 seeds. The original files are kept locally in `intermediate/references/`; public sources are listed in Section 1.
-2. Normalize columns, sort by θ and split into windows of width `win` (order 0.001), with at least `min_lim` samples per group.
-3. The coefficients of one candidate term across all groups form a "group". Each group fits a local regression: $\theta_t^{(g)} = \Theta^{(g)}\xi^{(g)}$.
-4. SGTR: delete a whole term when the $\ell_2$ norm of its group coefficients falls below the threshold, then refit without bias.
-5. Sweep `ntol` thresholds and select a model by AIC-style loss or the Pareto front:
+1. Differentiate the observations, with finite differences for noiseless data and a neural network for noisy data.
+2. Normalize the columns, sort by θ and split into narrow windows (width about 0.001).
+3. Fit a local regression in each group $g$: $\theta_t^{(g)} = \Theta^{(g)}\xi^{(g)}$.
+4. Delete a whole term when the norm of its coefficients over all groups falls below a threshold, then refit (SGTR).
+5. Try many thresholds and choose the model with the best score:
 
 $$L = N\ln\!\big(\mathrm{RSS}/N+\epsilon\big)+2k$$
 
-6. Post-process coefficients (`dnn-gsr/step3_poly_fit_coef.py`): remove outliers with LOF and fit a degree-10 polynomial.
+6. Remove outliers among the grouped coefficients and fit a polynomial.
 
-Limitations: coefficients are independent across groups, so the result is a discrete scatter; it depends on derivative quality; it requires homogeneous soil.
+**Limits.** The groups are independent, so each coefficient is a set of separate points. The result depends on the quality of the derivatives, and the soil must be homogeneous.
 
-### 4.2 Generation 2: DeepGS
+### 3.2 DeepGS: regression and PINN in a loop
 
-DeepGS closes the loop between sparse regression and a PINN: sparse regression provides the equation structure, and the equation acts as a physics constraint that corrects the field and its derivatives.
+Sparse regression supplies the structure of the equation. The equation then acts as a physical constraint that corrects the field and its derivatives, which in turn improves the regression.
 
 $$\mathcal L = \omega_d\mathcal L_d + \omega_p\mathcal L_p + \gamma\|\xi\|_0,\quad \mathcal L_p=\Big\|\theta_t-\sum_i N_i\,\xi_i(\theta)\Big\|^2$$
 
-The $\ell_0$ term cannot be optimized directly. Group sparse regression serves as a proxy, which splits training into alternating optimization (WRR2 Algorithm 2):
+The $\ell_0$ term cannot be optimized directly, so group sparse regression takes its place and training alternates (Algorithm 2 of the paper):
 
-1. **Pretraining** ($10^4$–$10^5$ steps): train the main network on the data loss only.
-2. Predict the candidate library at residual points and run group sparse regression to obtain an initial structure mask.
-3. **Alternating optimization** (about $5\times10^5$ steps): jointly train the main and branch networks, rerunning group sparse regression every $10^5$ steps to update the mask.
-4. **Post-training** (about $10^5$ steps): continue training with the structure fixed, and output the field, structure and coefficients.
+1. **Pretraining** ($10^4$–$10^5$ steps): fit the field network to the data only.
+2. Predict the candidate library and run group sparse regression for a first structure.
+3. **Alternating training** (about $5\times10^5$ steps): train the field and coefficient networks together, and repeat the regression every $10^5$ steps to update the structure.
+4. **Final training** (about $10^5$ steps): keep the structure fixed and continue.
 
-Key settings: $\omega_d=100$; $10^4$ residual points, with Halton sequences clearly better than random sampling.
+The paper used $\omega_d=100$ and $10^4$ residual points; Halton sequences were clearly better than random points.
 
-### 4.3 Generation 3: Extended-DeepGS
+### 3.3 Extended-DeepGS: coefficients that change with depth
 
-Relaxes "coefficients depend only on θ" to "coefficients depend on θ and z" (WRR3 Eq. 10).
+- **Selection** (Algorithm 1): group by depth first, then by θ within each depth. The unknowns become $\xi(\bar\theta^{(i,k)},z_i)$.
+- **Coefficients** (Algorithm 2): θ and z each pass through a small network, and the two are joined to give $\xi_i(\theta,z)$. The paper used $\omega_p=10$, $\omega_d=1$ and $2\times10^5$ residual points.
+- The structure is selected once and **not** updated during training.
 
-- **Coarse-grained group sparse regression (Algorithm 1, code `CGSR`):** group by depth first, then by θ within each depth, to obtain $S^{(i,k)}$. The unknowns of the block-diagonal system become $\xi(\bar\theta^{(i,k)},z_i)$. The code normalizes per group, so the AIC ε is $10^{1.2}$, which is not directly comparable to the global normalization of earlier generations.
-- **Two-branch network (Algorithm 2):** θ and z each pass through a small network, are concatenated and yield $\xi_i(\theta,z)$. Algorithm 1 determines the structure once; joint training then uses $\omega_p\mathcal L_p+\omega_d\mathcal L_d$ ($\omega_p=10,\ \omega_d=1$, $2\times10^5$ residual points).
-- Unlike DeepGS, the structure is **no longer updated alternately**, and the main network uses sin activation.
+**Limit.** Joining the two branches linearly represents $a(\theta)+b(z)$, so an interaction between θ and z cannot be expressed. SoilWaDi offers a nonlinear join (`architecture: fusion`) that can represent it; its accuracy still needs paired experiments.
 
-**Implementation limit:** the original `main.py::NN_f` and the integrated default network output linearly right after concatenation, so they represent $a(\theta)+b(z)$ and cannot express general θ–z interaction. The integrated version adds an optional nonlinear `fusion_hidden` layer; an empty list preserves the original structure. Unit tests cover its ability to represent interaction, but its scientific accuracy still needs paired experiments.
+### 3.4 Spline-SR: continuous curves, two independent stages
 
-### 4.4 Generation 4: Spline-SR
+Discrete values are replaced by continuous functions, and the work is split into two stages: select the structure, then determine the coefficients. The method was developed for real soil-column observations.
 
-Turns discrete grouped coefficients into continuous functions and separates the work into two independent stages, "select the structure, then determine the coefficients", for use with real soil-column observations.
-
-**Structure selection** (WRR4 Section 2.3). Each coefficient is expanded in B-splines, and the regression remains linear in the spline coefficients:
+**Selection.** Each coefficient is a B-spline curve, and the regression stays linear in the spline coefficients:
 
 $$\xi_j(\theta)=\sum_{k=1}^{K}\beta_{jk}B_k(\theta),\qquad \Phi_{q,j,k}=\tilde a_{qj}\,B_k(\bar\theta_l),\ \ q\in G_l$$
 
-1. A DNN reconstructs the field, and automatic differentiation yields the 1 + 14 term candidate library.
-2. Normalize columns and group by θ. **Basis functions are evaluated at the group centers $\bar\theta_l$:** the groups remain, but their coefficients are no longer independent because one spline curve constrains them. In the code $K=10$, giving 150 unknowns for 15 terms.
-3. Solve the global ridge regression $\min\|\tilde y-\Phi_S\beta_S\|^2+\lambda\|\beta_S\|^2$.
-4. **Backward elimination:** repeatedly delete the whole term with the smallest spline-block norm $\|\beta_j\|_2$ until none remain, giving a path of 16 models (including the empty model).
-5. Pick the knee of the error–complexity curve (the code applies Kneedle to the $\log_{10}$ error).
+1. Reconstruct the field with a network and compute the library of 1 + 14 terms.
+2. Normalize the columns and group by θ. The splines are evaluated at the group centres $\bar\theta_l$, so neighbouring groups share one curve. With $K=10$, 15 terms have 150 unknowns.
+3. Solve one ridge regression over all groups: $\min\|\tilde y-\Phi_S\beta_S\|^2+\lambda\|\beta_S\|^2$.
+4. Remove the term with the smallest spline norm $\|\beta_j\|_2$, refit, and repeat until no term is left. This gives 16 models, including the empty one.
+5. Choose the model at the knee of the error–complexity curve.
 
-**Coefficient inversion** (WRR4 Section 2.4, code `coefficient_inversion.py`). With the structure fixed, a new field network is trained, and the coefficients are represented as:
+**Inversion.** With the structure fixed, a new field network is trained, and each coefficient is a cubic polynomial with nonnegative parameters:
 
 $$f_j(\theta)=s_j\sum_{k=0}^{3}c_{jk}\,q^k,\quad c_{jk}\ge 0,\quad q=\frac{\theta-\theta_{\min}}{\theta_{\max}-\theta_{\min}}\in[0,1]$$
 
-Nonnegative coefficients fix the sign, the direction of monotonicity and the direction of curvature (a positive sign is convex, a negative sign concave; $s=(-1,+1,+1)$ comes from physical priors). Training uses variable projection: each step first solves the 12 values of $c_{jk}$ by bounded least squares (BVLS), treats them as constants, and then updates the field network with Adam. The loss is $100\mathcal L_d+\mathcal L_{\rm PDE}$ with 2000 collocation points, 90% of which are sampled in proportion to the observed rate of change. The integrated version also offers network coefficients; `benchmarks/inversion_suite.py` compares the two forms on the same budget.
+This fixes the sign of each coefficient, whether it rises or falls, and the direction of its curvature. The signs $s=(-1,+1,+1)$ come from physical knowledge. At every step, the parameters $c_{jk}$ are solved by bounded least squares and the field network is then updated with Adam. The loss is $100\mathcal L_d+\mathcal L_{\rm PDE}$ with 2000 collocation points, 90% of them placed where the observed water content changes fastest.
 
-## 5. Integration
+## 4. What SoilWaDi uses
 
-### 5.1 Package structure
+SoilWaDi follows the two-stage idea of Spline-SR for all methods: **select the structure once, then determine the coefficients with the structure fixed.** The building blocks of the four papers become interchangeable choices:
 
-The code turns the five steps of Section 3 into replaceable components. Reproducing a paper's accuracy and the validity of a new combination must each be verified separately. Spline structure selection does not currently support depth-dependent grouping.
+| Choice in SoilWaDi | Comes from |
+|---|---|
+| Selector `group` | DNN-GSR, DeepGS |
+| Selector `spatial_group` | Extended-DeepGS |
+| Selector `spline` | Spline-SR |
+| Coefficients `network` | DeepGS, Extended-DeepGS |
+| Coefficients `polynomial` | Spline-SR |
+| Coefficients `bspline`, `architecture: fusion`, operator for new rainfall | New in SoilWaDi |
+
+A new combination of these parts has not been validated just because each part was published; see [what has been verified](release_validation.md). To run the methods with their original sequence of steps, such as the alternating training of DeepGS, see the [project history](history.md#running-the-published-pipelines).
+
+**Operator for new rainfall.** The operator takes the rainfall and evaporation of one interval, the water content at the sensor depths at its start, and a depth and time, and returns the water content. Training minimizes the misfit at the sensors plus the residual of the selected equation below the evaporating layer. The coefficients are learned together with the operator. Usage and test results are in the [operator guide](operator_guide.md).
+
+## 5. Package structure
 
 ```text
 src/soilwadi/
-├── api.py              # Public Python entry points: discover, run, select, invert, load_model, load_operator, predict
-├── discovery.py        # discover: both stages from arrays, without files
-├── cli.py              # Command line: soilwadi methods | validate-data | init | run | predict | legacy
-├── workflow.py         # Two-stage run: load data, build library, select, invert, save
-├── experiment.py       # Schema-2 configuration: dataclasses and validation
-├── capabilities.py     # Supported selector / soil / coefficient-form combinations
-├── template_api.py     # Writes editable configurations from templates/
-├── data.py             # Observation readers, noise, resampling
-├── datasets.py         # Standard dataset format and validation
-├── library.py          # Candidate term names, finite differences, automatic differentiation
-├── grouping.py         # Group by θ or (z, θ); global or per-group normalization
-├── sparse.py           # SGTR, spline backward elimination, AIC, Kneedle
-├── selection.py        # Structure-selection stage
-├── networks.py         # Field networks (tanh / sin / SiLU), branch networks f(θ), f(θ, z)
-├── pinn.py             # Data fitting and physics-constrained training
-├── coefficients.py     # Coefficient representations for inversion
-├── bspline.py          # Differentiable B-spline basis
-├── fixed_inversion.py  # Fixed-structure inversion stage
-├── contracts.py        # Results passed between stages
-├── artifacts.py        # Saving results and reloading models
-├── scenarios.py        # Several rainfall scenarios of one column, pooled for selection
-├── operators.py        # Operator network and repeated one-interval prediction
-├── operator_training.py  # Operator training constrained by the selected equation
+│   Entry points
+├── api.py                # discover, run, select, invert, load_model, load_operator, predict
+├── discovery.py          # discover: both stages from arrays, without files
+├── cli.py                # Command line
+├── workflow.py           # Two-stage run from a configuration
+│
+│   Configuration and data
+├── experiment.py         # Configuration sections and validation
+├── capabilities.py       # Supported combinations
+├── template_api.py       # Writes editable configurations from templates/
+├── data.py, datasets.py  # Reading, resampling, noise; dataset format
+│
+│   Stage 1: structure selection
+├── library.py            # Candidate terms and their derivatives
+├── grouping.py           # Groups by θ or (z, θ), normalization
+├── sparse.py             # SGTR, spline elimination, scores, knee
+├── selection.py          # The selection stage
+│
+│   Stage 2: coefficient inversion
+├── networks.py           # Field and coefficient networks
+├── pinn.py               # Data fitting and physics-informed training
+├── coefficients.py       # Coefficient representations
+├── bspline.py            # Differentiable B-splines
+├── inversion.py          # Nonnegative polynomial, collocation points
+├── fixed_inversion.py    # The inversion stage
+│
+│   New rainfall
+├── scenarios.py          # Several rainfall scenarios of one column
+├── operators.py          # Operator network and repeated prediction
+├── operator_training.py  # Training constrained by the selected equation
 ├── scenario_workflow.py  # Scenario run and the predict command
-├── provenance.py       # File hashes and run manifests
-├── physics.py          # van Genuchten K, D and their derivatives (single implementation)
-├── utils.py            # Device selection, seeds, JSON output
-├── config.py           # Historical pipeline configurations (legacy entry)
-├── inversion.py        # Network or nonnegative cubic polynomial inversion; collocation and BVLS helpers
-└── pipelines.py        # Historical pipelines: gsr, deepgs, extended_deepgs, spline_sr
+│
+│   Shared
+├── contracts.py          # Results passed between stages
+├── artifacts.py          # Saving results and reloading models
+├── provenance.py         # File hashes and run records
+├── physics.py            # van Genuchten K, D and their derivatives
+├── utils.py              # Device, seeds, JSON
+└── config.py, pipelines.py  # The published pipelines
 ```
-
-### 5.2 Operator for new rainfall
-
-The operator is an addition to the four published methods. It takes the rainfall and evaporation of one interval, the water content at the sensor depths at its start, and a depth and time, and returns the water content. Training minimizes the misfit at the sensor depths plus the residual of the selected equation at random depths and times below the evaporating layer. The equation's coefficients are learned together with the operator: functions of θ for homogeneous soil, and of θ and z (with interaction) for heterogeneous soil. Usage and test results are in the [operator guide](operator_guide.md).
-
-### 5.3 Where the original code went
-
-| Original file | Now in | Notes |
-|---|---|---|
-| Grouping and SGTR from `sources_SGTR/`, `DeepGS.py`, `dnn-gsr/` | `grouping.py`, `sparse.py` | Three copies merged; grouping unified to non-overlapping windows |
-| Three copies of the `VG_*` formulas | `physics.py` | Uses the corrected D(θ), with a numerical check in the tests |
-| `sources_SGTR/auto_diff.py`, `finite_diff.py` | `library.py`, `pinn.py` | Rewritten from TF1 to PyTorch; mini-batch Adam replaced by full-batch, with optional L-BFGS |
-| `DeepGS.py` | `pipelines.run_deepgs` | Rewritten from TF1 to PyTorch following the paper's Algorithm 2: no reinitialization, and branch networks rebuilt only when the structure changes |
-| `main.py`, `Extended_DeepGS_0918.py` | `pipelines.run_extended_deepgs` | Per-group denormalization corrected; dead `ada` code removed |
-| `spline-sr/*`, `numerical_data_DNN_DIFF.py` | `sparse.py`, `inversion.py`, `pipelines.run_spline_sr` | Hard-coded cases and three-term structure removed; priors moved to configuration; checkpoint resume not migrated |
-| `dnn-gsr/step3` | `pipelines.polynomial_curve` | |
-
-Public versions of the original code are at the Zenodo links in Section 1. For verification status, see [release validation](release_validation.md).
-
-### 5.4 Moving to PyTorch
-
-TF1 depends on `tf.contrib` and runs only on old Python versions, which makes it unsuitable for new users to install. The numerical results of papers 1 and 2 are preserved on Zenodo, so the new repository uses PyTorch throughout and refers to the original Zenodo versions for exact reproduction.
-
-### 5.5 Acceptance baseline
-
-Each migrated generation had to pass these regression checks, so that integration would not break an algorithm:
-
-1. Analytic solution: `K'`, `D` and `D'` agree with numerical differentiation.
-2. Generation 1: on the finite-difference library of `intermediate/data/th.txt` (loam), SGTR selects θ_z, θ_zz and θ_z². Already confirmed on the existing code.
-3. Spline-SR: on the 14-term finite-difference library of the same simulation, it selects the same three terms. Already confirmed on the existing code.
-4. CGSR: on the finite-difference library and a 5%-noise DNN library of the same simulation, it selects the same three terms. Already confirmed on the existing code.
-5. DeepGS, Extended-DeepGS and Spline-SR noise experiments: reproduce the recovery rates and errors reported in the papers. This requires the complete configurations on Zenodo and Text S3 of WRR4.
-
-### 5.6 Data
-
-The homogeneous example uses `intermediate/data/th.txt`, and the heterogeneous example uses `intermediate/data/loam_all_0.2/`. Data hashes, parameter assumptions and publication status are in [data provenance](data_provenance.md).
