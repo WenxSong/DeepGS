@@ -170,13 +170,14 @@ def test_bundled_scenarios_match_their_generator_and_configuration():
         assert np.allclose(again[:, ::2], saved["theta"][3, :21], atol=1e-6)
 
 
-def test_generator_conserves_water():
+@pytest.mark.parametrize("start", [0.12, 0.091])  # rain on dry soil, and on a surface dried out by evaporation
+def test_generator_conserves_water(start):
     spec = importlib.util.spec_from_file_location("make_scenario_demo", ROOT / "examples" / "make_scenario_demo.py")
     generator = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(generator)
     z = np.round(np.arange(51) * 0.01, 10)
     ks = generator.saturated_conductivity("smooth", z)
-    theta = generator.simulate(ks, z, np.full(51, 0.12), np.array([0.02]), np.array([0.0]), 500)
+    theta = generator.simulate(ks, z, np.full(51, start), np.array([0.02]), np.array([0.0]), 500)
     volume = np.full(51, 0.01)
     volume[[0, -1]] = 0.005
     drained = generator.conductivity(generator.pressure(theta[:, -1]), ks[-1]).mean()  # the bottom is still dry

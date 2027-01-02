@@ -59,7 +59,7 @@ def simulate(ks, z, initial, rain, evaporation, output_every):
         day = step // steps
         sink = evaporation[day] * share * np.clip((theta - 0.09) / 0.03, 0, 1)  # the soil cannot dry below 0.09
         new = h.copy()
-        for _ in range(50):
+        for _ in range(300):  # a dry surface at -116 m (0.09) needs over 230 steps of 0.5 m when rain starts
             k = conductivity(new, ks)
             between, c = (k[1:] + k[:-1]) / 2, capacity(new)
             flux = np.concatenate(([rain[day]], between * (1 - np.diff(new) / DZ), [k[-1]]))  # positive downward
